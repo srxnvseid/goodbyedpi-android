@@ -39,9 +39,11 @@ fun configureBuilder(b: VpnBuilderLike, ipv6: Boolean, own: String) {
     b.setMtu(LaptopConfig.VPN_MTU)
     b.addAddress(LaptopConfig.VPN_ADDR4, LaptopConfig.VPN_PREFIX4)
     b.addRoute("0.0.0.0", 0)
+    b.addDnsServer(LaptopConfig.VDNS4)
     if (ipv6) {
         b.addAddress(LaptopConfig.VPN_ADDR6, LaptopConfig.VPN_PREFIX6)
         b.addRoute("::", 0)
+        b.addDnsServer(LaptopConfig.VDNS6)
     }
     b.addDisallowedApplication(own)
 }

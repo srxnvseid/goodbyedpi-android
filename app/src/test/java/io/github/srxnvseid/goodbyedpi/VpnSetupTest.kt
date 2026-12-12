@@ -50,6 +50,17 @@ class VpnSetupTest {
         assertTrue(fake.addresses.contains("fd00::1" to 128))
         assertTrue(fake.routes.contains("0.0.0.0" to 0))
         assertTrue(fake.routes.contains("::" to 0))
+        assertTrue(fake.dnsServers.contains("10.10.10.53"))
+        assertTrue(fake.dnsServers.contains("fd00::53"))
+    }
+
+    @Test
+    fun vpn_ipv4_only_omits_ipv6_dns() {
+        val fake = FakeVpnBuilder()
+        configureBuilder(fake, ipv6 = false, own = "io.github.srxnvseid.goodbyedpi")
+
+        assertTrue(fake.dnsServers.contains("10.10.10.53"))
+        assertTrue(!fake.dnsServers.contains("fd00::53"))
     }
 
     @Test
