@@ -32,7 +32,6 @@ class ToggleTileService : TileService() {
                 action = DpiVpnService.ACTION_STOP
             }
             startService(stopIntent)
-            updateTile(false)
             return
         }
 
@@ -41,7 +40,6 @@ class ToggleTileService : TileService() {
                 action = DpiVpnService.ACTION_START
             }
             ContextCompat.startForegroundService(this, startIntent)
-            updateTile(true)
         } else {
             val openMain = Intent(this, MainActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

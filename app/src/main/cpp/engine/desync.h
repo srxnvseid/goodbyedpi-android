@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <sys/types.h>
 
 enum kind {
     K_OTHER = 0,
@@ -31,8 +32,16 @@ struct step {
     uint8_t ttl;
 };
 
+struct desync_ops {
+    size_t (*send_fake)(void *ctx, size_t off, size_t len, uint8_t ttl, const uint8_t *buf);
+    ssize_t (*send_lowttl)(void *ctx, size_t off, size_t len, uint8_t ttl, const uint8_t *buf);
+    ssize_t (*send_plain)(void *ctx, size_t off, size_t len, const uint8_t *buf);
+};
+
 enum kind classify(const uint8_t *buf, size_t len);
 int desync_plan(enum kind k, size_t len, const struct dcfg *c, struct step *out, int max);
+int desync_exec(const uint8_t *buf, size_t len, const struct step *plan, int n,
+                const struct desync_ops *ops, void *ctx);
 int desync_send(int fd, int family, const uint8_t *buf, size_t len, const struct step *plan, int n);
 
 #endif /* GDPI_DESYNC_H */

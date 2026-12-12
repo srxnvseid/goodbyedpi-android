@@ -37,6 +37,6 @@ Android ayarlarında **Şəxsi DNS** konkret ünvana qoşuludursa, telefon tətb
 
 Tətbiqin Ayarlar → **Əlavə** bölməsində bu dəyərləri dəyişib yoxlaya bilərsiniz (dəyişiklikdən sonra qorumanı söndürüb yenidən yandırın):
 
-- **Saxta paket TTL**: standart `8`. Sayt açılmırsa `5` və ya `6` yoxlayın.
-- **Bölmə mövqeyi**: standart `2`. Lazım gələrsə `1` yoxlayın.
+- **Saxta paket TTL**: standart `8`. Sayt açılmırsa `5` və ya `6` yoxlayın, ya da saxta paketi söndürün.
+- **Bölmə mövqeyi**: standart `2` (saxta paket bağlı olduqda tətbiq edilir). Lazım gələrsə `1` yoxlayın.
 - **Saxta paket**: yalnız bölmə və ardıcıllıq dəyişməsini yoxlamaq üçün söndürə bilərsiniz.
