@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">GoodbyeDPI</string>
+    <string name="button_on">ВКЛ</string>
+    <string name="button_off">ВЫКЛ</string>
+    <string name="status_on">Защита включена</string>
+    <string name="status_off">Защита выключена</string>
+    <string name="private_dns_warning">В настройках Android включён Частный DNS, поэтому Яндекс DNS не используется. Переключите Частный DNS в Откл. или Авто.</string>
+    <string name="settings_title">Настройки</string>
+    <string name="pref_autostart">Запускать при включении телефона</string>
+    <string name="pref_ipv6">Использовать IPv6</string>
+    <string name="pref_always_on_title">Постоянный VPN</string>
+    <string name="pref_always_on_summary">Чтобы защита не отключалась, откройте настройки VPN в Android и включите Постоянный VPN для GoodbyeDPI.</string>
+    <string name="pref_advanced">Дополнительно</string>
+    <string name="pref_split_pos">Позиция разделения</string>
+    <string name="pref_fake_on">Ложный пакет</string>
+    <string name="pref_fake_ttl">TTL ложного пакета</string>
+</resources>

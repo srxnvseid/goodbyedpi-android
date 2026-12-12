@@ -1,4 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">GoodbyeDPI</string>
+    <string name="button_on">AÇIQ</string>
+    <string name="button_off">BAĞLI</string>
+    <string name="status_on">Qoruma açıqdır</string>
+    <string name="status_off">Qoruma bağlıdır</string>
+    <string name="private_dns_warning">Android ayarlarında Şəxsi DNS açıqdır, ona görə Yandex DNS işləmir. Şəxsi DNS-i Bağlı və ya Avtomatik edin.</string>
+    <string name="settings_title">Ayarlar</string>
+    <string name="pref_autostart">Telefon açılanda işə sal</string>
+    <string name="pref_ipv6">IPv6 istifadə et</string>
+    <string name="pref_always_on_title">Həmişə açıq VPN</string>
+    <string name="pref_always_on_summary">Heç vaxt dayanmaması üçün Android VPN ayarlarında GoodbyeDPI üçün Həmişə açıq VPN seçimini açın.</string>
+    <string name="pref_advanced">Əlavə</string>
+    <string name="pref_split_pos">Bölmə mövqeyi</string>
+    <string name="pref_fake_on">Saxta paket</string>
+    <string name="pref_fake_ttl">Saxta paket TTL</string>
 </resources>

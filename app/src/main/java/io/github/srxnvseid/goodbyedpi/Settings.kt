@@ -1,0 +1,43 @@
+package io.github.srxnvseid.goodbyedpi
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.preference.PreferenceManager
+
+class Settings(private val prefs: SharedPreferences) {
+
+    constructor(context: Context) : this(PreferenceManager.getDefaultSharedPreferences(context))
+
+    val autostart: Boolean
+        get() = prefs.getBoolean(KEY_AUTOSTART, false)
+
+    val ipv6: Boolean
+        get() = prefs.getBoolean(KEY_IPV6, true)
+
+    val splitPos: Int
+        get() = readIntPref(KEY_SPLIT_POS, LaptopConfig.SPLIT_POS, 1..64)
+
+    val fakeOn: Boolean
+        get() = prefs.getBoolean(KEY_FAKE_ON, LaptopConfig.FAKE)
+
+    val fakeTtl: Int
+        get() = readIntPref(KEY_FAKE_TTL, LaptopConfig.FAKE_TTL, 1..64)
+
+    private fun readIntPref(key: String, default: Int, validRange: IntRange): Int {
+        val raw = prefs.all[key]
+        val parsed = when (raw) {
+            is Number -> raw.toInt()
+            is String -> raw.trim().toIntOrNull()
+            else -> null
+        }
+        return if (parsed != null && parsed in validRange) parsed else default
+    }
+
+    companion object {
+        const val KEY_AUTOSTART = "autostart"
+        const val KEY_IPV6 = "ipv6"
+        const val KEY_SPLIT_POS = "split_pos"
+        const val KEY_FAKE_ON = "fake_on"
+        const val KEY_FAKE_TTL = "fake_ttl"
+    }
+}

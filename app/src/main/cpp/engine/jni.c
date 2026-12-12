@@ -1,14 +1,25 @@
 #include <jni.h>
+#include <stdbool.h>
 #include <string.h>
 
+#include "config.h"
 #include "hev-main.h"
 #include "loop.h"
 
 JNIEXPORT jint JNICALL
-Java_io_github_srxnvseid_goodbyedpi_Native_engineRun(JNIEnv *env, jobject thiz, jint port) {
+Java_io_github_srxnvseid_goodbyedpi_Native_engineRun(JNIEnv *env, jobject thiz,
+                                                     jint port, jint splitPos,
+                                                     jboolean fakeOn, jint fakeTtl,
+                                                     jboolean ipv6) {
     (void)env;
     (void)thiz;
-    return engine_run((int)port);
+    struct engine_cfg cfg = {
+        .split_pos = (int)splitPos,
+        .fake_on = (fakeOn == JNI_TRUE),
+        .fake_ttl = (int)fakeTtl,
+        .ipv6 = (ipv6 == JNI_TRUE)
+    };
+    return engine_run((int)port, &cfg);
 }
 
 JNIEXPORT void JNICALL

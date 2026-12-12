@@ -72,6 +72,30 @@ struct tcp_conn {
 };
 
 static struct tcp_conn *g_conns = NULL;
+static struct engine_cfg g_cfg = {
+    .split_pos = GDPI_SPLIT_POS,
+    .fake_on = GDPI_FAKE,
+    .fake_ttl = GDPI_FAKE_TTL,
+    .ipv6 = true
+};
+
+void relay_set_config(const struct engine_cfg *cfg) {
+    if (!cfg) {
+        g_cfg.split_pos = GDPI_SPLIT_POS;
+        g_cfg.fake_on = GDPI_FAKE;
+        g_cfg.fake_ttl = GDPI_FAKE_TTL;
+        g_cfg.ipv6 = true;
+        return;
+    }
+    g_cfg.split_pos = (cfg->split_pos > 0 && cfg->split_pos <= 64)
+                          ? cfg->split_pos
+                          : GDPI_SPLIT_POS;
+    g_cfg.fake_on = cfg->fake_on;
+    g_cfg.fake_ttl = (cfg->fake_ttl > 0 && cfg->fake_ttl <= 255)
+                         ? cfg->fake_ttl
+                         : GDPI_FAKE_TTL;
+    g_cfg.ipv6 = cfg->ipv6;
+}
 
 static socklen_t addr_socklen(const union addr *a) {
     if (a->sa.sa_family == AF_INET) {
@@ -260,10 +284,10 @@ static bool flush_c2s(struct tcp_conn *c) {
         const uint8_t *p = c->c2s + c->c2s_off;
         size_t avail = c->c2s_len - c->c2s_off;
         struct dcfg cfg = {
-            .split_pos = GDPI_SPLIT_POS,
+            .split_pos = (size_t)g_cfg.split_pos,
             .disorder = GDPI_DISORDER,
-            .fake = GDPI_FAKE,
-            .fake_ttl = GDPI_FAKE_TTL
+            .fake = g_cfg.fake_on,
+            .fake_ttl = (uint8_t)g_cfg.fake_ttl
         };
         struct step plan[4];
         enum kind k = classify(p, avail);
@@ -337,6 +361,12 @@ static void enter_relay_state(struct tcp_conn *c) {
 static void start_tcp_connect(struct tcp_conn *c, const union addr *requested) {
     union addr target;
     redirect_tcp_target(requested, &target);
+
+    if (!g_cfg.ipv6 && target.sa.sa_family == AF_INET6) {
+        send_s5_reply(c, 0x04, 0, 0);
+        close_conn(c);
+        return;
+    }
 
     socklen_t slen = addr_socklen(&target);
     if (slen == 0) {
@@ -518,6 +548,9 @@ static void on_udp_local_event(struct ev_node *node, uint32_t events) {
         }
 
         if (quic_blocked(IPPROTO_UDP, &client_dst)) {
+            continue;
+        }
+        if (!g_cfg.ipv6 && client_dst.sa.sa_family == AF_INET6) {
             continue;
         }
 

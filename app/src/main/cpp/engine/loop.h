@@ -3,12 +3,14 @@
 
 #include <stdint.h>
 
+#include "config.h"
+
 struct ev_node {
     int fd;
     void (*on_event)(struct ev_node *node, uint32_t events);
 };
 
-int engine_run(int port);
+int engine_run(int port, const struct engine_cfg *cfg);
 void engine_stop(void);
 
 int loop_add_fd(struct ev_node *node, uint32_t events);
