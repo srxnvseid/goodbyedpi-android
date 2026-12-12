@@ -1,8 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">GoodbyeDPI</string>
+    <string name="app_name" translatable="false">GoodbyeDPI</string>
+    <string name="handle" translatable="false">\@srxnvseid</string>
+    <string name="status_hint" translatable="false">-9 · Yandex DNS :1253</string>
+    <string name="footer_format" translatable="false">GoodbyeDPI v%1$s · \@srxnvseid</string>
+    <string name="pref_github" translatable="false">GitHub</string>
+    <string name="pref_linkedin" translatable="false">LinkedIn</string>
+    <string name="link_github_label" translatable="false">github.com/srxnvseid</string>
+    <string name="link_linkedin_label" translatable="false">linkedin.com/in/srxnvseid</string>
+    <string name="link_repo_label" translatable="false">github.com/srxnvseid/goodbyedpi-android</string>
+
     <string name="button_on">AÇIQ</string>
     <string name="button_off">BAĞLI</string>
+    <string name="power_desc">Qorumanı aç və ya bağla</string>
     <string name="status_on">Qoruma açıqdır</string>
     <string name="status_off">Qoruma bağlıdır</string>
     <string name="private_dns_warning">Android ayarlarında Şəxsi DNS açıqdır, ona görə Yandex DNS işləmir. Şəxsi DNS-i Bağlı və ya Avtomatik edin.</string>
@@ -15,4 +25,10 @@
     <string name="pref_split_pos">Bölmə mövqeyi</string>
     <string name="pref_fake_on">Saxta paket</string>
     <string name="pref_fake_ttl">Saxta paket TTL</string>
+    <string name="pref_about">Haqqında</string>
+    <string name="pref_developer">Tərtibatçı</string>
+    <string name="pref_source">Mənbə kodu</string>
+    <string name="pref_credits">Təşəkkürlər</string>
+    <string name="pref_credits_summary">ValdikSS-in GoodbyeDPI layihəsi və onun iştirakçıları əsasında</string>
+    <string name="pref_version">Versiya</string>
 </resources>

@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.provider.Settings as AndroidSettings
 import android.view.View
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -44,9 +45,14 @@ fun isStrictPrivateDnsOn(context: Context): Boolean {
 
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var powerButton: TextView
+    private lateinit var powerRing: View
+    private lateinit var powerButton: View
+    private lateinit var powerIcon: ImageView
+    private lateinit var powerLabel: TextView
+    private lateinit var statusPill: View
+    private lateinit var statusDot: View
     private lateinit var statusText: TextView
-    private lateinit var privateDnsBanner: TextView
+    private lateinit var privateDnsBanner: View
 
     private val vpnConsentLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -70,15 +76,39 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
+        powerRing = findViewById(R.id.powerRing)
         powerButton = findViewById(R.id.powerButton)
+        powerIcon = findViewById(R.id.powerIcon)
+        powerLabel = findViewById(R.id.powerLabel)
+        statusPill = findViewById(R.id.statusPill)
+        statusDot = findViewById(R.id.statusDot)
         statusText = findViewById(R.id.statusText)
         privateDnsBanner = findViewById(R.id.privateDnsWarning)
 
-        powerButton.setOnClickListener { onToggleClick() }
+        powerButton.setOnClickListener { v ->
+            v.animate().scaleX(0.94f).scaleY(0.94f).setDuration(90).withEndAction {
+                v.animate().scaleX(1f).scaleY(1f).setDuration(160).start()
+            }.start()
+            onToggleClick()
+        }
 
         findViewById<ImageButton>(R.id.settingsButton).setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
+
+        findViewById<TextView>(R.id.handleText).setOnClickListener {
+            openUrl(this, Links.GITHUB)
+        }
+
+        privateDnsBanner.setOnClickListener {
+            try {
+                startActivity(Intent(AndroidSettings.ACTION_WIRELESS_SETTINGS))
+            } catch (_: Exception) {
+            }
+        }
+
+        findViewById<TextView>(R.id.footerText).text =
+            getString(R.string.footer_format, appVersionName(this))
 
         renderState(DpiVpnService.isRunning)
         updatePrivateDnsBanner()
@@ -138,13 +168,27 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun renderState(running: Boolean) {
+        val onColor = ContextCompat.getColor(this, R.color.text_primary)
+        val offColor = ContextCompat.getColor(this, R.color.text_secondary)
         if (running) {
-            powerButton.text = getString(R.string.button_on)
+            powerRing.setBackgroundResource(R.drawable.bg_power_ring_on)
             powerButton.setBackgroundResource(R.drawable.bg_power_on)
+            powerIcon.setColorFilter(onColor)
+            powerLabel.setTextColor(onColor)
+            powerLabel.text = getString(R.string.button_on)
+            statusPill.setBackgroundResource(R.drawable.bg_status_pill_on)
+            statusDot.setBackgroundResource(R.drawable.dot_on)
+            statusText.setTextColor(ContextCompat.getColor(this, R.color.accent))
             statusText.text = getString(R.string.status_on)
         } else {
-            powerButton.text = getString(R.string.button_off)
+            powerRing.setBackgroundResource(R.drawable.bg_power_ring_off)
             powerButton.setBackgroundResource(R.drawable.bg_power_off)
+            powerIcon.setColorFilter(offColor)
+            powerLabel.setTextColor(offColor)
+            powerLabel.text = getString(R.string.button_off)
+            statusPill.setBackgroundResource(R.drawable.bg_status_pill_off)
+            statusDot.setBackgroundResource(R.drawable.dot_off)
+            statusText.setTextColor(offColor)
             statusText.text = getString(R.string.status_off)
         }
     }

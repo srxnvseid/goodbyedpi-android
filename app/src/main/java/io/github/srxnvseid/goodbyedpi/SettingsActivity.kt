@@ -42,6 +42,22 @@ class SettingsActivity : AppCompatActivity() {
 
             configureNumericPref(Settings.KEY_SPLIT_POS)
             configureNumericPref(Settings.KEY_FAKE_TTL)
+
+            linkPref("about_developer", Links.GITHUB)
+            linkPref("about_github", Links.GITHUB)
+            linkPref("about_linkedin", Links.LINKEDIN)
+            linkPref("about_source", Links.REPO)
+            linkPref("about_credits", Links.CREDITS)
+
+            findPreference<Preference>("about_version")?.summary =
+                appVersionName(requireContext())
+        }
+
+        private fun linkPref(key: String, url: String) {
+            findPreference<Preference>(key)?.setOnPreferenceClickListener {
+                openUrl(requireContext(), url)
+                true
+            }
         }
 
         private fun configureNumericPref(key: String) {

@@ -71,7 +71,7 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           mkdir -p release-assets
-          for abi in arm64-v8a armeabi-v7a x86_64; do
+          for abi in universal arm64-v8a armeabi-v7a x86_64; do
             src="app/build/outputs/apk/release/app-${abi}-release.apk"
             if [ ! -f "$src" ]; then
               echo "Missing expected APK: $src" >&2

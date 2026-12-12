@@ -36,4 +36,42 @@
             android:title="@string/pref_fake_ttl"
             app:useSimpleSummaryProvider="true" />
     </PreferenceCategory>
+
+    <PreferenceCategory android:title="@string/pref_about">
+
+        <Preference
+            android:icon="@drawable/ic_person"
+            android:key="about_developer"
+            android:summary="@string/handle"
+            android:title="@string/pref_developer" />
+
+        <Preference
+            android:icon="@drawable/ic_github"
+            android:key="about_github"
+            android:summary="@string/link_github_label"
+            android:title="@string/pref_github" />
+
+        <Preference
+            android:icon="@drawable/ic_linkedin"
+            android:key="about_linkedin"
+            android:summary="@string/link_linkedin_label"
+            android:title="@string/pref_linkedin" />
+
+        <Preference
+            android:icon="@drawable/ic_github"
+            android:key="about_source"
+            android:summary="@string/link_repo_label"
+            android:title="@string/pref_source" />
+
+        <Preference
+            android:icon="@drawable/ic_shield"
+            android:key="about_credits"
+            android:summary="@string/pref_credits_summary"
+            android:title="@string/pref_credits" />
+
+        <Preference
+            android:key="about_version"
+            android:selectable="false"
+            android:title="@string/pref_version" />
+    </PreferenceCategory>
 </PreferenceScreen>

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">GoodbyeDPI</string>
     <string name="button_on">ВКЛ</string>
     <string name="button_off">ВЫКЛ</string>
+    <string name="power_desc">Включить или выключить защиту</string>
     <string name="status_on">Защита включена</string>
     <string name="status_off">Защита выключена</string>
     <string name="private_dns_warning">В настройках Android включён Частный DNS, поэтому Яндекс DNS не используется. Переключите Частный DNS в Откл. или Авто.</string>
@@ -15,4 +15,10 @@
     <string name="pref_split_pos">Позиция разделения</string>
     <string name="pref_fake_on">Ложный пакет</string>
     <string name="pref_fake_ttl">TTL ложного пакета</string>
+    <string name="pref_about">О приложении</string>
+    <string name="pref_developer">Разработчик</string>
+    <string name="pref_source">Исходный код</string>
+    <string name="pref_credits">Благодарности</string>
+    <string name="pref_credits_summary">Основано на GoodbyeDPI от ValdikSS и его участников</string>
+    <string name="pref_version">Версия</string>
 </resources>
