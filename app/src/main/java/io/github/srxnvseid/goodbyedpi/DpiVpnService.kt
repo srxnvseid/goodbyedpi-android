@@ -4,11 +4,13 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.service.quicksettings.TileService
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import java.net.InetSocketAddress
@@ -87,9 +89,15 @@ class DpiVpnService : VpnService() {
 
             startForegroundCompat()
 
+            val settings = Settings(this)
             val port = LaptopConfig.SOCKS_PORT
+            val splitPos = settings.splitPos
+            val fakeOn = settings.fakeOn
+            val fakeTtl = settings.fakeTtl
+            val ipv6 = settings.ipv6
+
             val eThread = Thread({
-                val rc = Native.engineRun(port)
+                val rc = Native.engineRun(port, splitPos, fakeOn, fakeTtl, ipv6)
                 Log.i(TAG, "engineRun exited with $rc")
             }, "gdpi-engine")
             engineThread = eThread
@@ -104,7 +112,7 @@ class DpiVpnService : VpnService() {
             }
 
             val builder = Builder()
-            configureBuilder(RealVpnBuilder(builder), ipv6 = true, own = packageName)
+            configureBuilder(RealVpnBuilder(builder), ipv6 = ipv6, own = packageName)
             val tun = builder.establish()
             if (tun == null) {
                 Log.e(TAG, "VpnService.Builder.establish() returned null")
@@ -125,6 +133,7 @@ class DpiVpnService : VpnService() {
             tThread.start()
 
             setRunning(true)
+            requestTileUpdate()
         }
     }
 
@@ -132,6 +141,7 @@ class DpiVpnService : VpnService() {
         synchronized(lock) {
             cleanupLocked()
             setRunning(false)
+            requestTileUpdate()
             stopForegroundCompat()
             stopSelf()
         }
@@ -168,6 +178,16 @@ class DpiVpnService : VpnService() {
         engineThread = null
     }
 
+    private fun requestTileUpdate() {
+        try {
+            TileService.requestListeningState(
+                this,
+                ComponentName(this, ToggleTileService::class.java)
+            )
+        } catch (_: Exception) {
+        }
+    }
+
     private fun waitForPort(port: Int, timeoutMs: Long): Boolean {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
@@ -198,8 +218,8 @@ class DpiVpnService : VpnService() {
         )
         val notif: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(getString(R.string.app_name))
-            .setContentText("VPN active")
-            .setSmallIcon(android.R.drawable.ic_lock_lock)
+            .setContentText(getString(R.string.status_on))
+            .setSmallIcon(R.drawable.ic_shield)
             .setOngoing(true)
             .setContentIntent(openIntent)
             .build()

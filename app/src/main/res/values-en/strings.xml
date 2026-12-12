@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">GoodbyeDPI</string>
+    <string name="button_on">ON</string>
+    <string name="button_off">OFF</string>
+    <string name="status_on">Protection is on</string>
+    <string name="status_off">Protection is off</string>
+    <string name="private_dns_warning">Private DNS is on in Android settings, so Yandex DNS is not used. Set Private DNS to Off or Automatic.</string>
+    <string name="settings_title">Settings</string>
+    <string name="pref_autostart">Start when the phone turns on</string>
+    <string name="pref_ipv6">Use IPv6</string>
+    <string name="pref_always_on_title">Always-on VPN</string>
+    <string name="pref_always_on_summary">Turn on Always-on VPN for GoodbyeDPI in Android VPN settings if you want it to never stop.</string>
+    <string name="pref_advanced">Advanced</string>
+    <string name="pref_split_pos">Split position</string>
+    <string name="pref_fake_on">Fake packet</string>
+    <string name="pref_fake_ttl">Fake packet TTL</string>
+</resources>

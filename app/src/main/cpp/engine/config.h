@@ -19,4 +19,11 @@
 #define GDPI_VDNS6        "fd00::53"
 #define GDPI_VDNS_PORT    53
 
+struct engine_cfg {
+    int split_pos;
+    bool fake_on;
+    int fake_ttl;
+    bool ipv6;
+};
+
 #endif /* GDPI_CONFIG_H */

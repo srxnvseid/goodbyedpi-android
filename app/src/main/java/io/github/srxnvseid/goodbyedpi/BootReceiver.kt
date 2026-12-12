@@ -1,0 +1,26 @@
+package io.github.srxnvseid.goodbyedpi
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.net.VpnService
+import androidx.core.content.ContextCompat
+
+class BootReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent?) {
+        if (intent?.action != Intent.ACTION_BOOT_COMPLETED) {
+            return
+        }
+        val settings = Settings(context)
+        if (!settings.autostart) {
+            return
+        }
+        if (VpnService.prepare(context) != null) {
+            return
+        }
+        val startIntent = Intent(context, DpiVpnService::class.java).apply {
+            action = DpiVpnService.ACTION_START
+        }
+        ContextCompat.startForegroundService(context, startIntent)
+    }
+}

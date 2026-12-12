@@ -143,8 +143,9 @@ void engine_stop(void) {
     pthread_mutex_unlock(&g_lock);
 }
 
-int engine_run(int port) {
+int engine_run(int port, const struct engine_cfg *cfg) {
     signal(SIGPIPE, SIG_IGN);
+    relay_set_config(cfg);
 
     int listen_fd = socket(AF_INET, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
     if (listen_fd < 0) {
