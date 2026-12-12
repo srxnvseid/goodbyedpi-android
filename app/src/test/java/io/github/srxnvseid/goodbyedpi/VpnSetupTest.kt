@@ -1,0 +1,64 @@
+package io.github.srxnvseid.goodbyedpi
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class VpnSetupTest {
+
+    private class FakeVpnBuilder : VpnBuilderLike {
+        val addresses = mutableListOf<Pair<String, Int>>()
+        val routes = mutableListOf<Pair<String, Int>>()
+        val dnsServers = mutableListOf<String>()
+        val disallowedApps = mutableListOf<String>()
+        var configuredMtu: Int = -1
+        var sessionName: String? = null
+
+        override fun setSession(session: String) {
+            sessionName = session
+        }
+
+        override fun setMtu(mtu: Int) {
+            configuredMtu = mtu
+        }
+
+        override fun addAddress(address: String, prefixLength: Int) {
+            addresses.add(address to prefixLength)
+        }
+
+        override fun addRoute(address: String, prefixLength: Int) {
+            routes.add(address to prefixLength)
+        }
+
+        override fun addDnsServer(address: String) {
+            dnsServers.add(address)
+        }
+
+        override fun addDisallowedApplication(packageName: String) {
+            disallowedApps.add(packageName)
+        }
+    }
+
+    @Test
+    fun vpn_excludes_own_package() {
+        val fake = FakeVpnBuilder()
+        configureBuilder(fake, ipv6 = true, own = "io.github.srxnvseid.goodbyedpi")
+
+        assertTrue(fake.disallowedApps.contains("io.github.srxnvseid.goodbyedpi"))
+        assertEquals(8500, fake.configuredMtu)
+        assertTrue(fake.addresses.contains("10.10.10.10" to 32))
+        assertTrue(fake.addresses.contains("fd00::1" to 128))
+        assertTrue(fake.routes.contains("0.0.0.0" to 0))
+        assertTrue(fake.routes.contains("::" to 0))
+    }
+
+    @Test
+    fun tunnel_yaml_has_port() {
+        val yaml = buildTunnelYaml(10808)
+
+        assertTrue(yaml.contains("mtu: 8500"))
+        assertTrue(yaml.contains("address: 127.0.0.1"))
+        assertTrue(yaml.contains("port: 10808"))
+        assertTrue(yaml.contains("udp: 'udp'"))
+    }
+}
