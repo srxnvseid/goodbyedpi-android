@@ -1,0 +1,42 @@
+package io.github.srxnvseid.goodbyedpi
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.content.pm.PackageManager
+
+object Links {
+    const val HANDLE = "@srxnvseid"
+    const val GITHUB = "https://github.com/srxnvseid"
+    const val LINKEDIN = "https://www.linkedin.com/in/srxnvseid"
+    const val REPO = "https://github.com/srxnvseid/goodbyedpi-android"
+    const val CREDITS = "https://github.com/srxnvseid/goodbyedpi-android#credits"
+}
+
+fun openUrl(context: Context, url: String) {
+    try {
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    } catch (_: ActivityNotFoundException) {
+    }
+}
+
+fun appVersionName(context: Context): String {
+    return try {
+        val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.packageManager.getPackageInfo(
+                context.packageName,
+                PackageManager.PackageInfoFlags.of(0)
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            context.packageManager.getPackageInfo(context.packageName, 0)
+        }
+        info.versionName ?: "?"
+    } catch (_: Exception) {
+        "?"
+    }
+}
