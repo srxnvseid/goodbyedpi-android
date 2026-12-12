@@ -32,6 +32,15 @@ add_test(NAME test_redirect COMMAND test_redirect)
 add_executable(test_desync
     test_desync.c
     ${ENGINE_DIR}/desync.c
+    ${ENGINE_DIR}/fake.c
 )
 target_include_directories(test_desync PRIVATE ${ENGINE_DIR})
 add_test(NAME test_desync COMMAND test_desync)
+
+add_executable(test_fake
+    test_fake.c
+    ${ENGINE_DIR}/fake.c
+    ${ENGINE_DIR}/desync.c
+)
+target_include_directories(test_fake PRIVATE ${ENGINE_DIR})
+add_test(NAME test_fake COMMAND test_fake)

@@ -262,7 +262,7 @@ static bool flush_c2s(struct tcp_conn *c) {
         struct dcfg cfg = {
             .split_pos = GDPI_SPLIT_POS,
             .disorder = GDPI_DISORDER,
-            .fake = false,
+            .fake = GDPI_FAKE,
             .fake_ttl = GDPI_FAKE_TTL
         };
         struct step plan[4];
