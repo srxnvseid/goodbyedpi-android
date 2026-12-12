@@ -1,51 +1,51 @@
 # GoodbyeDPI Android
 
-Azərbaycanca | [Русский](README.ru.md) | [English](README.en.md)
+English | [Azərbaycanca](README.az.md) | [Русский](README.ru.md)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-10B981.svg)](LICENSE)
 
-Root tələb etməyən, açıq mənbəli sadə Android tətbiqi. Kompüterdəki [GoodbyeDPI](https://github.com/ValdikSS/GoodbyeDPI) ayarlarını (`-9` + 1253 portunda Yandex DNS) telefonda bir **AÇIQ / BAĞLI** düyməsi ilə işlədir.
+An open-source, no-root Android app that brings the desktop [GoodbyeDPI](https://github.com/ValdikSS/GoodbyeDPI) setup (`-9` + Yandex DNS on port 1253) to your phone with one **ON / OFF** button.
 
-Müəllif: **[@srxnvseid](https://github.com/srxnvseid)** (Said Sarukhanov · [GitHub](https://github.com/srxnvseid) · [LinkedIn](https://www.linkedin.com/in/srxnvseid))
+By **[@srxnvseid](https://github.com/srxnvseid)** (Said Sarukhanov · [GitHub](https://github.com/srxnvseid) · [LinkedIn](https://www.linkedin.com/in/srxnvseid))
 
-## Nə edir
+## What it does
 
-- İlk TLS/HTTP bağlantısını bölür və ardıcıllığı dəyişir (`-9` rejimi).
-- Provayderin DPI bloklamasını aşmaq üçün az TTL-li saxta paket göndərir.
-- QUIC trafikini (UDP 443) bağlayır ki, YouTube və brauzerlər adi TCP bağlantısı ilə işləsin.
-- DNS sorğularını 1253 portundan Yandex DNS-ə (`77.88.8.8` və `2a02:6b8::feed:0ff`) yönləndirir.
-- Bütün trafik telefonun özündə yerli `VpnService` vasitəsilə emal olunur — kənar VPN serverinə göndərilmir.
+- Splits and reorders the first packet of each TLS/HTTP connection (`-9` behavior).
+- Sends a low-TTL fake packet before the real request.
+- Blocks QUIC (UDP port 443) so browsers and YouTube fall back to TCP.
+- Redirects DNS queries to Yandex DNS (`77.88.8.8` and `2a02:6b8::feed:0ff`) on port 1253.
+- Runs completely locally on your phone using Android's `VpnService` — your traffic is never routed through a third-party VPN server.
 
-## Quraşdırma
+## Install
 
-1. [Releases](https://github.com/srxnvseid/goodbyedpi-android/releases) bölməsindən **`GoodbyeDPI-v0.1.0-universal.apk`** faylını yükləyin (bütün telefonlarda işləyir; daha kiçik fayl üçün `arm64-v8a` seçə bilərsiniz).
-2. Faylı açıb quraşdırın (lazım gələrsə naməlum mənbələrdən quraşdırmaya icazə verin).
+1. Download **`GoodbyeDPI-v0.1.0-universal.apk`** from [Releases](https://github.com/srxnvseid/goodbyedpi-android/releases) (works on any Android 7.0+ phone; or pick `arm64-v8a` for a smaller file).
+2. Open the APK and install it (allow installing from unknown sources if prompted).
 
-## İstifadə qaydası
+## How to use
 
-1. Tətbiqi açın və ortadakı böyük dairəvi düyməyə toxunun.
-2. Android ilk dəfə yerli VPN icazəsi istəyəcək — **OK** seçin.
-3. Yuxarı paneldə açar işarəsi görünəcək və qoruma işə düşəcək.
-4. Sürətli panelə (Quick Settings) **GoodbyeDPI** düyməsini əlavə edib bir toxunuşla açıb-bağlaya bilərsiniz.
+1. Open GoodbyeDPI and tap the large round power button.
+2. Android asks for local VPN permission once — tap **OK**.
+3. The key icon appears in the status bar and protection is active.
+4. Add the **GoodbyeDPI** Quick Settings tile to toggle protection from your notification shade in one tap.
 
-## Şəxsi DNS (Private DNS) qeydi
+## Private DNS note
 
-Android ayarlarında **Şəxsi DNS** konkret ünvana qoşuludursa, sistem tətbiqin Yandex DNS yönləndirməsini istifadə etmir və əsas ekranda xəbərdarlıq görünür. Xəbərdarlığa toxunun (və ya Android Ayarlar → Şəbəkə və internet → Şəxsi DNS) və **Bağlı** və ya **Avtomatik** seçin.
+If Android's **Private DNS** is set to a custom hostname, Android bypasses the app's Yandex DNS redirect and a warning appears at the bottom of the main screen. Tap the warning (or open Android Settings → Network & internet → Private DNS) and switch it to **Off** or **Automatic**.
 
-## Telefon açılanda işə salma və Həmişə açıq VPN
+## Start on boot and Always-on VPN
 
-- Tətbiqin **Ayarlar** bölməsində **Telefon açılanda işə sal** seçimini aktiv edin (VPN icazəsi bir dəfə verildikdən sonra işləyir).
-- Sistem tətbiqi heç vaxt dayandırmasın deyə **Ayarlar → Həmişə açıq VPN** bölməsinə toxunun və Android VPN ayarlarında GoodbyeDPI üçün **Həmişə açıq VPN** seçimini açın.
+- Turn on **Start when the phone turns on** in the app's **Settings** (works after VPN permission has been granted once).
+- If you want Android to never stop the app, tap **Settings → Always-on VPN** and turn on Always-on VPN for GoodbyeDPI in Android's VPN settings.
 
-## Sayt açılmırsa (Əlavə ayarlar)
+## If a site does not open (Advanced settings)
 
-Tətbiqin **Ayarlar → Əlavə** bölməsində bu dəyərləri dəyişin, sonra qorumanı söndürüb yenidən yandırın:
+Open **Settings → Advanced**, adjust a value, then turn protection OFF and back ON:
 
-- **Saxta paket TTL**: standart `8`. Sayt açılmırsa `5` və ya `6` yoxlayın, ya da saxta paketi söndürün.
-- **Bölmə mövqeyi**: standart `2` (saxta paket bağlı olduqda tətbiq edilir). Lazım gələrsə `1` yoxlayın.
-- **Saxta paket**: yalnız bölmə və ardıcıllıq dəyişməsini yoxlamaq üçün söndürə bilərsiniz.
+- **Fake packet TTL**: default `8`. Try `5` or `6`, or turn Fake packet off if a nearby site fails.
+- **Split position**: default `2` (used when Fake packet is off or unsupported by the kernel). Try `1`.
+- **Fake packet**: turn off to test split and disorder on its own.
 
-## Mənbə kodundan yığma (Open Source)
+## Build from source (Open Source)
 
 ```bash
 git clone --recursive https://github.com/srxnvseid/goodbyedpi-android.git
@@ -54,25 +54,25 @@ cd goodbyedpi-android
 ```
 
 <a id="credits"></a>
-## İştirakçılar və Təşəkkürlər (kökdən bu tətbiqə qədər)
+## Contributors & Credits (from root to this app)
 
-Bu layihə açıq mənbəli icmanın əməyi üzərində qurulub — kök Windows GoodbyeDPI-dən bugünkü Android tətbiqinə qədər:
+This app stands on the shoulders of the open-source community, from the original Windows GoodbyeDPI down to this Android implementation:
 
-### 1. Kök layihə — [ValdikSS/GoodbyeDPI](https://github.com/ValdikSS/GoodbyeDPI)
-Windows DPI-bypass aləti və bu tətbiqin təkrarladığı `-9` (`2_any_country_dnsredir`) rejimi:
-- **[@ValdikSS](https://github.com/ValdikSS)** (yaradıcı)
+### 1. Root project — [ValdikSS/GoodbyeDPI](https://github.com/ValdikSS/GoodbyeDPI)
+The original Windows DPI-circumvention tool and the `-9` (`2_any_country_dnsredir`) preset mirrored by this app:
+- **[@ValdikSS](https://github.com/ValdikSS)** (creator)
 - [@EgorWeders](https://github.com/EgorWeders), [@eltociear](https://github.com/eltociear) (Ikko Eltociear Ashimine), [@KOLANICH](https://github.com/KOLANICH), [@pash7ka](https://github.com/pash7ka) (Pavel Rubin), [@divinenickname](https://github.com/divinenickname) (Alexander Ilinykh), [@AmanUllahYasir](https://github.com/AmanUllahYasir) (Aman Ullah Yasir), [@Sovenok-Hacker](https://github.com/Sovenok-Hacker) (Artem), [@glvoff](https://github.com/glvoff) (JijogBf), [@LiviaMedeiros](https://github.com/LiviaMedeiros), [@binbonn](https://github.com/binbonn) (Ozkan), [@r4sas](https://github.com/r4sas) (R4SAS), [@RknMustDie512](https://github.com/RknMustDie512), [@Viktor45](https://github.com/Viktor45), [@VladWinner](https://github.com/VladWinner) (Vlad), [@alisharifi76](https://github.com/alisharifi76), [@beatcracker](https://github.com/beatcracker), [@mdashlw](https://github.com/mdashlw), [@msekmfb](https://github.com/msekmfb), `drogga`, `mohadangKim`.
 
-### 2. Root-suz Linux DPI desync ideyaları — [hufrea/byedpi](https://github.com/hufrea/byedpi)
-Root olmadan az TTL-li saxta paket (`vmsplice`/`splice`) və disorder yanaşmaları:
+### 2. No-root Linux DPI desync ideas — [hufrea/byedpi](https://github.com/hufrea/byedpi)
+No-root low-TTL fake packet (`vmsplice`/`splice`) and disorder techniques adapted for Linux/Android:
 - **[@hufrea](https://github.com/hufrea)**, [@dartvader316](https://github.com/dartvader316), [@magras](https://github.com/magras), [@dovecoteescapee](https://github.com/dovecoteescapee), [@Lurker00](https://github.com/Lurker00), [@lufog](https://github.com/lufog), [@cerg2010cerg2010](https://github.com/cerg2010cerg2010), [@EgorKin](https://github.com/EgorKin), [@eltociear](https://github.com/eltociear), [@vladiscripts](https://github.com/vladiscripts), [@simwin](https://github.com/simwin), [@gxosty](https://github.com/gxosty), [@trevarj](https://github.com/trevarj), [@NullVerdict](https://github.com/NullVerdict), [@a-mertdincer](https://github.com/a-mertdincer), [@daniliammo](https://github.com/daniliammo), [@Trigger239](https://github.com/Trigger239), [@alexax66](https://github.com/alexax66).
 
-### 3. TUN-dan SOCKS5-ə keçid (MIT alt-modulu) — [heiher/hev-socks5-tunnel](https://github.com/heiher/hev-socks5-tunnel)
-- **[@heiher](https://github.com/heiher)** (yaradıcı), [@WankkoRee](https://github.com/WankkoRee), [@nange](https://github.com/nange), [@heiby](https://github.com/heiby), [@pronebird](https://github.com/pronebird), [@eGavr](https://github.com/eGavr), [@hossinasaadi](https://github.com/hossinasaadi), [@yiguodev](https://github.com/yiguodev), [@xz-dev](https://github.com/xz-dev), [@Daemooon](https://github.com/Daemooon), [@dovecoteescapee](https://github.com/dovecoteescapee), [@ihipop](https://github.com/ihipop), [@popsiclelmlm](https://github.com/popsiclelmlm), [@mmjvox](https://github.com/mmjvox), [@simplerick-simplefun](https://github.com/simplerick-simplefun), [@sskaje](https://github.com/sskaje), [@xiguagua](https://github.com/xiguagua), [@yujinpan](https://github.com/yujinpan), [@zheshinicheng](https://github.com/zheshinicheng), [@bitmold](https://github.com/bitmold), [@codewithtamim](https://github.com/codewithtamim), [@SaeedDev94](https://github.com/SaeedDev94), [@Plangto](https://github.com/Plangto), [@meenbeese](https://github.com/meenbeese), [@OfficialKatana](https://github.com/OfficialKatana), [@EbrahimTahernejad](https://github.com/EbrahimTahernejad), [@acidroper](https://github.com/acidroper), [@bazuchan](https://github.com/bazuchan), [@fwx](https://github.com/fwx).
+### 3. TUN-to-SOCKS5 stack (MIT submodule) — [heiher/hev-socks5-tunnel](https://github.com/heiher/hev-socks5-tunnel)
+- **[@heiher](https://github.com/heiher)** (creator), [@WankkoRee](https://github.com/WankkoRee), [@nange](https://github.com/nange), [@heiby](https://github.com/heiby), [@pronebird](https://github.com/pronebird), [@eGavr](https://github.com/eGavr), [@hossinasaadi](https://github.com/hossinasaadi), [@yiguodev](https://github.com/yiguodev), [@xz-dev](https://github.com/xz-dev), [@Daemooon](https://github.com/Daemooon), [@dovecoteescapee](https://github.com/dovecoteescapee), [@ihipop](https://github.com/ihipop), [@popsiclelmlm](https://github.com/popsiclelmlm), [@mmjvox](https://github.com/mmjvox), [@simplerick-simplefun](https://github.com/simplerick-simplefun), [@sskaje](https://github.com/sskaje), [@xiguagua](https://github.com/xiguagua), [@yujinpan](https://github.com/yujinpan), [@zheshinicheng](https://github.com/zheshinicheng), [@bitmold](https://github.com/bitmold), [@codewithtamim](https://github.com/codewithtamim), [@SaeedDev94](https://github.com/SaeedDev94), [@Plangto](https://github.com/Plangto), [@meenbeese](https://github.com/meenbeese), [@OfficialKatana](https://github.com/OfficialKatana), [@EbrahimTahernejad](https://github.com/EbrahimTahernejad), [@acidroper](https://github.com/acidroper), [@bazuchan](https://github.com/bazuchan), [@fwx](https://github.com/fwx).
 
-### 4. GoodbyeDPI Android tətbiqi — [srxnvseid/goodbyedpi-android](https://github.com/srxnvseid/goodbyedpi-android)
-- **[@srxnvseid](https://github.com/srxnvseid)** (Said Sarukhanov · [GitHub](https://github.com/srxnvseid) · [LinkedIn](https://www.linkedin.com/in/srxnvseid)) — Android tətbiqi, yerli C `epoll` SOCKS5/DPI mühərriki və [Windows ON-OFF launcher forku](https://github.com/srxnvseid/GoodbyeDPI).
+### 4. GoodbyeDPI Android app — [srxnvseid/goodbyedpi-android](https://github.com/srxnvseid/goodbyedpi-android)
+- **[@srxnvseid](https://github.com/srxnvseid)** (Said Sarukhanov · [GitHub](https://github.com/srxnvseid) · [LinkedIn](https://www.linkedin.com/in/srxnvseid)) — Android app, native C `epoll` SOCKS5/DPI engine, and [Windows ON-OFF launcher fork](https://github.com/srxnvseid/GoodbyeDPI).
 
-## Lisenziya
+## License
 
-Bu layihə **MIT Lisenziyası** ilə açıq mənbəli olaraq yayılır — tam mətn üçün [LICENSE](LICENSE) və üçüncü tərəf bildirişləri üçün [NOTICE.md](NOTICE.md) fayllarına baxın.
+Open-source under the **MIT License** — see [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
