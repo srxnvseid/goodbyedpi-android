@@ -1,15 +1,30 @@
+#ifdef __linux__
+#define _GNU_SOURCE
+#endif
+
 #include "desync.h"
+#include "fake.h"
 
 #include <string.h>
 
 #ifdef __linux__
 #include <errno.h>
+#include <fcntl.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
 #include <poll.h>
+#include <sys/mman.h>
 #include <sys/socket.h>
+#include <sys/uio.h>
 #include <time.h>
 #include <unistd.h>
+#ifdef __ANDROID__
+#include <android/log.h>
+#define LOGW(...) __android_log_print(ANDROID_LOG_WARN, "gdpi-desync", __VA_ARGS__)
+#else
+#include <stdio.h>
+#define LOGW(...) fprintf(stderr, __VA_ARGS__)
+#endif
 #endif
 
 static bool starts_with(const uint8_t *buf, size_t len, const char *prefix) {
@@ -83,6 +98,15 @@ int desync_plan(enum kind k, size_t len, const struct dcfg *c, struct step *out,
 
 #ifdef __linux__
 
+static bool g_fake_warned = false;
+
+static void warn_fake_once(const char *reason, int err) {
+    if (!g_fake_warned) {
+        g_fake_warned = true;
+        LOGW("S_FAKE skipped (%s, errno=%d); falling back to split/disorder", reason, err);
+    }
+}
+
 static int get_ttl(int fd, int family) {
     int val = 64;
     socklen_t vlen = sizeof(val);
@@ -143,6 +167,96 @@ static ssize_t send_chunk(int fd, const uint8_t *data, size_t len) {
     return (ssize_t)done;
 }
 
+/*
+ * Zero-copy low-TTL fake send (no root):
+ *   1. mmap anonymous page(s) and write fake TLS/HTTP bytes into them.
+ *   2. vmsplice(SPLICE_F_GIFT) into a pipe -> kernel references our physical page.
+ *   3. Set socket TTL to fake_ttl and splice pipe -> socket.
+ *   4. Wait until kernel transmits the fake segment (+3ms DMA margin).
+ *   5. Overwrite the mapped page in place with the real bytes and restore TTL.
+ *      When the low-TTL fake packet drops before the server, TCP retransmit
+ *      delivers the real bytes with normal TTL.
+ *
+ * Returns bytes committed to the TCP stream (>= 0). On any kernel rejection
+ * (e.g. EINVAL on vmsplice/splice), logs once and returns 0 so caller falls
+ * back to split/disorder without dropping the connection.
+ */
+static size_t send_fake_splice(int fd, int family, enum kind k,
+                               const uint8_t *real_buf, size_t len,
+                               uint8_t fake_ttl, int orig_ttl) {
+    if (len == 0 || len > 65536) {
+        return 0;
+    }
+
+    long ps = sysconf(_SC_PAGESIZE);
+    size_t page_size = (ps > 0) ? (size_t)ps : 4096;
+    size_t map_len = ((len + page_size - 1) / page_size) * page_size;
+
+    uint8_t *page = mmap(NULL, map_len, PROT_READ | PROT_WRITE,
+                         MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    if (page == MAP_FAILED) {
+        warn_fake_once("mmap", errno);
+        return 0;
+    }
+
+    size_t flen = (k == K_TLS_HELLO)
+                      ? fake_tls(page, map_len, len)
+                      : fake_http(page, map_len, len);
+    if (flen == 0) {
+        munmap(page, map_len);
+        return 0;
+    }
+
+    int pfd[2] = {-1, -1};
+    if (pipe2(pfd, O_NONBLOCK | O_CLOEXEC) < 0) {
+        warn_fake_once("pipe2", errno);
+        munmap(page, map_len);
+        return 0;
+    }
+
+    struct iovec iov = {.iov_base = page, .iov_len = flen};
+    ssize_t v = vmsplice(pfd[1], &iov, 1, SPLICE_F_GIFT | SPLICE_F_NONBLOCK);
+    if (v <= 0) {
+        warn_fake_once("vmsplice", errno);
+        close(pfd[0]);
+        close(pfd[1]);
+        munmap(page, map_len);
+        return 0;
+    }
+
+    if (set_ttl(fd, family, (int)fake_ttl) < 0) {
+        warn_fake_once("setsockopt TTL", errno);
+        close(pfd[0]);
+        close(pfd[1]);
+        munmap(page, map_len);
+        return 0;
+    }
+
+    ssize_t sp = splice(pfd[0], NULL, fd, NULL, (size_t)v, SPLICE_F_NONBLOCK);
+    if (sp <= 0) {
+        int saved_err = errno;
+        set_ttl(fd, family, orig_ttl);
+        warn_fake_once("splice", saved_err);
+        close(pfd[0]);
+        close(pfd[1]);
+        munmap(page, map_len);
+        return 0;
+    }
+
+    wait_notsent_zero(fd, 50);
+    sleep_ms(3);
+
+    memcpy(page, real_buf, (size_t)sp);
+    __sync_synchronize();
+
+    set_ttl(fd, family, orig_ttl);
+    close(pfd[0]);
+    close(pfd[1]);
+    munmap(page, map_len);
+
+    return (size_t)sp;
+}
+
 int desync_send(int fd, int family, const uint8_t *buf, size_t len, const struct step *plan, int n) {
     if (fd < 0 || !buf || !plan || n <= 0) {
         return -1;
@@ -151,6 +265,7 @@ int desync_send(int fd, int family, const uint8_t *buf, size_t len, const struct
     int one = 1;
     setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
 
+    enum kind k = classify(buf, len);
     int orig_ttl = get_ttl(fd, family);
     size_t sent_end = 0;
 
@@ -159,16 +274,21 @@ int desync_send(int fd, int family, const uint8_t *buf, size_t len, const struct
         if (s->off > len || s->len > len - s->off) {
             return -1;
         }
-        if (s->op == S_FAKE) {
-            /* Task 3 skips S_FAKE; Task 4 implements low-TTL fake send */
-            continue;
-        }
         if (s->off + s->len <= sent_end) {
             continue;
         }
 
         size_t start = (s->off < sent_end) ? sent_end : s->off;
         size_t count = (s->off + s->len) - start;
+
+        if (s->op == S_FAKE) {
+            size_t committed = send_fake_splice(fd, family, k, buf + start, count,
+                                                s->ttl, orig_ttl);
+            if (committed > 0) {
+                sent_end = start + committed;
+            }
+            continue;
+        }
 
         if (s->op == S_SEND_LOWTTL) {
             bool ttl_changed = (set_ttl(fd, family, (int)s->ttl) == 0);
