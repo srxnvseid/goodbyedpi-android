@@ -89,6 +89,7 @@ add_library(goodbyedpi SHARED
     engine/jni.c
     engine/loop.c
     engine/socks5.c
+    engine/redirect.c
     engine/relay.c
 )
 target_include_directories(goodbyedpi PRIVATE

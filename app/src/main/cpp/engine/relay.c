@@ -1,5 +1,6 @@
 #include "relay.h"
 #include "loop.h"
+#include "redirect.h"
 #include "socks5.h"
 
 #include <errno.h>
@@ -303,15 +304,18 @@ static void enter_relay_state(struct tcp_conn *c) {
     update_epoll(c);
 }
 
-static void start_tcp_connect(struct tcp_conn *c, const union addr *target) {
-    socklen_t slen = addr_socklen(target);
+static void start_tcp_connect(struct tcp_conn *c, const union addr *requested) {
+    union addr target;
+    redirect_tcp_target(requested, &target);
+
+    socklen_t slen = addr_socklen(&target);
     if (slen == 0) {
         send_s5_reply(c, 0x08, 0, 0);
         close_conn(c);
         return;
     }
 
-    int fd = socket(target->sa.sa_family, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
+    int fd = socket(target.sa.sa_family, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
     if (fd < 0) {
         send_s5_reply(c, 0x01, 0, 0);
         close_conn(c);
@@ -324,7 +328,7 @@ static void start_tcp_connect(struct tcp_conn *c, const union addr *target) {
     c->remote_ev.fd = fd;
     c->remote_ev.on_event = on_remote_event;
 
-    int rc = connect(fd, &target->sa, slen);
+    int rc = connect(fd, &target.sa, slen);
     if (rc == 0) {
         if (loop_add_fd(&c->remote_ev, EPOLLIN) < 0) {
             close_conn(c);
@@ -482,10 +486,17 @@ static void on_udp_local_event(struct ev_node *node, uint32_t events) {
             continue;
         }
 
+        if (quic_blocked(IPPROTO_UDP, &client_dst)) {
+            continue;
+        }
+
         const uint8_t *payload = buf + hdr;
         size_t payload_len = (size_t)(n - hdr);
 
-        union addr remote_dst = client_dst;
+        union addr remote_dst;
+        if (!redirect_dns(&client_dst, &remote_dst)) {
+            remote_dst = client_dst;
+        }
         struct udp_flow *flow = find_or_create_udp_flow(c, &client_dst, &remote_dst);
         if (!flow) {
             continue;
@@ -511,7 +522,10 @@ static void on_udp_remote_event(struct ev_node *node, uint32_t events) {
     uint8_t out[UDP_PKT_MAX];
 
     for (;;) {
-        ssize_t n = recvfrom(node->fd, payload, sizeof(payload), 0, NULL, NULL);
+        union addr from_upstream;
+        memset(&from_upstream, 0, sizeof(from_upstream));
+        socklen_t from_len = sizeof(from_upstream);
+        ssize_t n = recvfrom(node->fd, payload, sizeof(payload), 0, &from_upstream.sa, &from_len);
         if (n < 0) {
             if (errno == EAGAIN || errno == EWOULDBLOCK) {
                 break;
@@ -529,13 +543,13 @@ static void on_udp_remote_event(struct ev_node *node, uint32_t events) {
             continue;
         }
 
-        int hdr = s5_build_udp(out, sizeof(out), &f->client_dst);
-        if (hdr < 0 || (size_t)hdr + (size_t)n > sizeof(out)) {
+        int total = redirect_build_udp_reply(&f->client_dst, &from_upstream,
+                                             payload, (size_t)n, out, sizeof(out));
+        if (total < 0) {
             continue;
         }
-        memcpy(out + hdr, payload, (size_t)n);
 
-        sendto(c->udp_local_ev.fd, out, (size_t)hdr + (size_t)n, MSG_NOSIGNAL,
+        sendto(c->udp_local_ev.fd, out, (size_t)total, MSG_NOSIGNAL,
                &c->client_udp_addr.sa, addr_socklen(&c->client_udp_addr));
     }
 }

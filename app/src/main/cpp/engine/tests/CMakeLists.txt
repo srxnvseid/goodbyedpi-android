@@ -17,3 +17,14 @@ if(WIN32)
     target_link_libraries(test_socks5 PRIVATE ws2_32)
 endif()
 add_test(NAME test_socks5 COMMAND test_socks5)
+
+add_executable(test_redirect
+    test_redirect.c
+    ${ENGINE_DIR}/redirect.c
+    ${ENGINE_DIR}/socks5.c
+)
+target_include_directories(test_redirect PRIVATE ${ENGINE_DIR})
+if(WIN32)
+    target_link_libraries(test_redirect PRIVATE ws2_32)
+endif()
+add_test(NAME test_redirect COMMAND test_redirect)
