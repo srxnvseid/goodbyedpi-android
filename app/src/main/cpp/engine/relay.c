@@ -1,0 +1,798 @@
+#include "relay.h"
+#include "loop.h"
+#include "socks5.h"
+
+#include <errno.h>
+#include <netinet/in.h>
+#include <netinet/tcp.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/epoll.h>
+#include <sys/socket.h>
+#include <unistd.h>
+
+#define RELAY_BUF_SIZE      16384
+#define UDP_MAX_FLOWS       32
+#define UDP_PKT_MAX         65536
+#define CONNECT_TIMEOUT_MS  15000ULL
+#define UDP_IDLE_TIMEOUT_MS 60000ULL
+
+enum conn_state {
+    ST_GREET = 0,
+    ST_REQ,
+    ST_CONNECTING,
+    ST_RELAY,
+    ST_UDP_ASSOC
+};
+
+struct tcp_conn;
+
+struct udp_flow {
+    struct ev_node ev;
+    struct tcp_conn *owner;
+    union addr client_dst;
+    union addr remote_dst;
+    uint64_t last_active_ms;
+    bool active;
+};
+
+struct tcp_conn {
+    struct tcp_conn *prev;
+    struct tcp_conn *next;
+
+    enum conn_state state;
+    bool closed;
+    bool client_eof;
+    bool remote_eof;
+    uint64_t last_active_ms;
+
+    struct ev_node client_ev;
+    struct ev_node remote_ev;
+
+    uint8_t c2s[RELAY_BUF_SIZE];
+    size_t c2s_off;
+    size_t c2s_len;
+
+    uint8_t s2c[RELAY_BUF_SIZE];
+    size_t s2c_off;
+    size_t s2c_len;
+
+    /* UDP ASSOCIATE state */
+    struct ev_node udp_local_ev;
+    union addr client_udp_addr;
+    bool has_client_udp_addr;
+    struct udp_flow flows[UDP_MAX_FLOWS];
+};
+
+static struct tcp_conn *g_conns = NULL;
+
+static socklen_t addr_socklen(const union addr *a) {
+    if (a->sa.sa_family == AF_INET) {
+        return sizeof(struct sockaddr_in);
+    }
+    if (a->sa.sa_family == AF_INET6) {
+        return sizeof(struct sockaddr_in6);
+    }
+    return 0;
+}
+
+static bool addr_equal(const union addr *a, const union addr *b) {
+    if (a->sa.sa_family != b->sa.sa_family) {
+        return false;
+    }
+    if (a->sa.sa_family == AF_INET) {
+        return a->in.sin_port == b->in.sin_port &&
+               a->in.sin_addr.s_addr == b->in.sin_addr.s_addr;
+    }
+    if (a->sa.sa_family == AF_INET6) {
+        return a->in6.sin6_port == b->in6.sin6_port &&
+               memcmp(&a->in6.sin6_addr, &b->in6.sin6_addr, 16) == 0;
+    }
+    return false;
+}
+
+static void conn_list_add(struct tcp_conn *c) {
+    c->prev = NULL;
+    c->next = g_conns;
+    if (g_conns) {
+        g_conns->prev = c;
+    }
+    g_conns = c;
+}
+
+static void conn_list_remove(struct tcp_conn *c) {
+    if (c->prev) {
+        c->prev->next = c->next;
+    } else if (g_conns == c) {
+        g_conns = c->next;
+    }
+    if (c->next) {
+        c->next->prev = c->prev;
+    }
+    c->prev = NULL;
+    c->next = NULL;
+}
+
+static void close_udp_flow(struct udp_flow *f) {
+    if (!f->active) {
+        return;
+    }
+    if (f->ev.fd >= 0) {
+        loop_del_fd(f->ev.fd);
+        close(f->ev.fd);
+        f->ev.fd = -1;
+    }
+    f->active = false;
+}
+
+static void close_conn(struct tcp_conn *c) {
+    if (!c || c->closed) {
+        return;
+    }
+    c->closed = true;
+    conn_list_remove(c);
+
+    if (c->client_ev.fd >= 0) {
+        loop_del_fd(c->client_ev.fd);
+        close(c->client_ev.fd);
+        c->client_ev.fd = -1;
+    }
+    if (c->remote_ev.fd >= 0) {
+        loop_del_fd(c->remote_ev.fd);
+        close(c->remote_ev.fd);
+        c->remote_ev.fd = -1;
+    }
+    if (c->udp_local_ev.fd >= 0) {
+        loop_del_fd(c->udp_local_ev.fd);
+        close(c->udp_local_ev.fd);
+        c->udp_local_ev.fd = -1;
+    }
+    for (int i = 0; i < UDP_MAX_FLOWS; i++) {
+        close_udp_flow(&c->flows[i]);
+    }
+    loop_defer_free(c, NULL);
+}
+
+static bool queue_s2c(struct tcp_conn *c, const uint8_t *data, size_t len) {
+    if (c->s2c_off > 0 && c->s2c_len + len > RELAY_BUF_SIZE) {
+        size_t rem = c->s2c_len - c->s2c_off;
+        memmove(c->s2c, c->s2c + c->s2c_off, rem);
+        c->s2c_off = 0;
+        c->s2c_len = rem;
+    }
+    if (c->s2c_len + len > RELAY_BUF_SIZE) {
+        return false;
+    }
+    memcpy(c->s2c + c->s2c_len, data, len);
+    c->s2c_len += len;
+    return true;
+}
+
+static void compact_c2s(struct tcp_conn *c) {
+    if (c->c2s_off == 0) {
+        return;
+    }
+    size_t rem = c->c2s_len - c->c2s_off;
+    if (rem > 0) {
+        memmove(c->c2s, c->c2s + c->c2s_off, rem);
+    }
+    c->c2s_off = 0;
+    c->c2s_len = rem;
+}
+
+static void compact_s2c(struct tcp_conn *c) {
+    if (c->s2c_off == 0) {
+        return;
+    }
+    size_t rem = c->s2c_len - c->s2c_off;
+    if (rem > 0) {
+        memmove(c->s2c, c->s2c + c->s2c_off, rem);
+    }
+    c->s2c_off = 0;
+    c->s2c_len = rem;
+}
+
+static void update_epoll(struct tcp_conn *c) {
+    if (c->closed) {
+        return;
+    }
+
+    if (c->client_ev.fd >= 0) {
+        uint32_t cev = 0;
+        if (!c->client_eof) {
+            if (c->state == ST_UDP_ASSOC || c->c2s_len < RELAY_BUF_SIZE) {
+                cev |= EPOLLIN;
+            }
+        }
+        if (c->s2c_off < c->s2c_len) {
+            cev |= EPOLLOUT;
+        }
+        loop_mod_fd(&c->client_ev, cev);
+    }
+
+    if (c->remote_ev.fd >= 0) {
+        uint32_t rev = 0;
+        if (c->state == ST_CONNECTING) {
+            rev = EPOLLOUT;
+        } else if (c->state == ST_RELAY) {
+            if (!c->remote_eof && c->s2c_len < RELAY_BUF_SIZE) {
+                rev |= EPOLLIN;
+            }
+            if (c->c2s_off < c->c2s_len) {
+                rev |= EPOLLOUT;
+            }
+        }
+        loop_mod_fd(&c->remote_ev, rev);
+    }
+}
+
+static bool flush_s2c(struct tcp_conn *c) {
+    while (c->s2c_off < c->s2c_len) {
+        ssize_t n = send(c->client_ev.fd, c->s2c + c->s2c_off,
+                         c->s2c_len - c->s2c_off, MSG_NOSIGNAL);
+        if (n > 0) {
+            c->s2c_off += (size_t)n;
+            c->last_active_ms = loop_now_ms();
+        } else if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+            break;
+        } else if (n < 0 && errno == EINTR) {
+            continue;
+        } else {
+            return false;
+        }
+    }
+    if (c->s2c_off == c->s2c_len) {
+        c->s2c_off = 0;
+        c->s2c_len = 0;
+    }
+    return true;
+}
+
+static bool flush_c2s(struct tcp_conn *c) {
+    while (c->c2s_off < c->c2s_len) {
+        ssize_t n = send(c->remote_ev.fd, c->c2s + c->c2s_off,
+                         c->c2s_len - c->c2s_off, MSG_NOSIGNAL);
+        if (n > 0) {
+            c->c2s_off += (size_t)n;
+            c->last_active_ms = loop_now_ms();
+        } else if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+            break;
+        } else if (n < 0 && errno == EINTR) {
+            continue;
+        } else {
+            return false;
+        }
+    }
+    if (c->c2s_off == c->c2s_len) {
+        c->c2s_off = 0;
+        c->c2s_len = 0;
+    }
+    return true;
+}
+
+static void on_remote_event(struct ev_node *node, uint32_t events);
+static void on_udp_local_event(struct ev_node *node, uint32_t events);
+static void on_udp_remote_event(struct ev_node *node, uint32_t events);
+
+static void send_s5_reply(struct tcp_conn *c, uint8_t rep, uint32_t ip_net, uint16_t port_net) {
+    uint8_t reply[10];
+    reply[0] = S5_VER;
+    reply[1] = rep;
+    reply[2] = 0x00;
+    reply[3] = S5_ATYP_IPV4;
+    memcpy(reply + 4, &ip_net, 4);
+    memcpy(reply + 8, &port_net, 2);
+    queue_s2c(c, reply, sizeof(reply));
+    flush_s2c(c);
+}
+
+static void enter_relay_state(struct tcp_conn *c) {
+    c->state = ST_RELAY;
+    send_s5_reply(c, 0x00, 0, 0);
+    if (c->c2s_off < c->c2s_len) {
+        if (!flush_c2s(c)) {
+            close_conn(c);
+            return;
+        }
+    }
+    if (c->client_eof && c->c2s_off == c->c2s_len) {
+        shutdown(c->remote_ev.fd, SHUT_WR);
+    }
+    update_epoll(c);
+}
+
+static void start_tcp_connect(struct tcp_conn *c, const union addr *target) {
+    socklen_t slen = addr_socklen(target);
+    if (slen == 0) {
+        send_s5_reply(c, 0x08, 0, 0);
+        close_conn(c);
+        return;
+    }
+
+    int fd = socket(target->sa.sa_family, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
+    if (fd < 0) {
+        send_s5_reply(c, 0x01, 0, 0);
+        close_conn(c);
+        return;
+    }
+
+    int one = 1;
+    setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
+
+    c->remote_ev.fd = fd;
+    c->remote_ev.on_event = on_remote_event;
+
+    int rc = connect(fd, &target->sa, slen);
+    if (rc == 0) {
+        if (loop_add_fd(&c->remote_ev, EPOLLIN) < 0) {
+            close_conn(c);
+            return;
+        }
+        enter_relay_state(c);
+        return;
+    }
+
+    if (errno == EINPROGRESS) {
+        c->state = ST_CONNECTING;
+        c->last_active_ms = loop_now_ms();
+        if (loop_add_fd(&c->remote_ev, EPOLLOUT) < 0) {
+            close_conn(c);
+            return;
+        }
+        update_epoll(c);
+        return;
+    }
+
+    send_s5_reply(c, 0x05, 0, 0);
+    close_conn(c);
+}
+
+static void start_udp_assoc(struct tcp_conn *c) {
+    int ufd = socket(AF_INET, SOCK_DGRAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
+    if (ufd < 0) {
+        send_s5_reply(c, 0x01, 0, 0);
+        close_conn(c);
+        return;
+    }
+
+    struct sockaddr_in baddr;
+    memset(&baddr, 0, sizeof(baddr));
+    baddr.sin_family = AF_INET;
+    baddr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    baddr.sin_port = 0;
+
+    if (bind(ufd, (struct sockaddr *)&baddr, sizeof(baddr)) < 0) {
+        close(ufd);
+        send_s5_reply(c, 0x01, 0, 0);
+        close_conn(c);
+        return;
+    }
+
+    socklen_t blen = sizeof(baddr);
+    if (getsockname(ufd, (struct sockaddr *)&baddr, &blen) < 0) {
+        close(ufd);
+        send_s5_reply(c, 0x01, 0, 0);
+        close_conn(c);
+        return;
+    }
+
+    c->udp_local_ev.fd = ufd;
+    c->udp_local_ev.on_event = on_udp_local_event;
+    if (loop_add_fd(&c->udp_local_ev, EPOLLIN) < 0) {
+        close(ufd);
+        c->udp_local_ev.fd = -1;
+        send_s5_reply(c, 0x01, 0, 0);
+        close_conn(c);
+        return;
+    }
+
+    c->state = ST_UDP_ASSOC;
+    c->last_active_ms = loop_now_ms();
+    send_s5_reply(c, 0x00, baddr.sin_addr.s_addr, baddr.sin_port);
+    update_epoll(c);
+}
+
+static struct udp_flow *find_or_create_udp_flow(struct tcp_conn *c,
+                                                const union addr *client_dst,
+                                                const union addr *remote_dst) {
+    uint64_t now = loop_now_ms();
+    int free_idx = -1;
+    int oldest_idx = 0;
+    uint64_t oldest_ts = UINT64_MAX;
+
+    for (int i = 0; i < UDP_MAX_FLOWS; i++) {
+        if (c->flows[i].active) {
+            if (addr_equal(&c->flows[i].client_dst, client_dst)) {
+                c->flows[i].last_active_ms = now;
+                return &c->flows[i];
+            }
+            if (c->flows[i].last_active_ms < oldest_ts) {
+                oldest_ts = c->flows[i].last_active_ms;
+                oldest_idx = i;
+            }
+        } else if (free_idx < 0) {
+            free_idx = i;
+        }
+    }
+
+    int slot = free_idx >= 0 ? free_idx : oldest_idx;
+    if (c->flows[slot].active) {
+        close_udp_flow(&c->flows[slot]);
+    }
+
+    int rfd = socket(remote_dst->sa.sa_family, SOCK_DGRAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
+    if (rfd < 0) {
+        return NULL;
+    }
+
+    struct udp_flow *f = &c->flows[slot];
+    f->ev.fd = rfd;
+    f->ev.on_event = on_udp_remote_event;
+    f->owner = c;
+    f->client_dst = *client_dst;
+    f->remote_dst = *remote_dst;
+    f->last_active_ms = now;
+    f->active = true;
+
+    if (loop_add_fd(&f->ev, EPOLLIN) < 0) {
+        close(rfd);
+        f->ev.fd = -1;
+        f->active = false;
+        return NULL;
+    }
+
+    return f;
+}
+
+static void on_udp_local_event(struct ev_node *node, uint32_t events) {
+    struct tcp_conn *c = (struct tcp_conn *)((char *)node - offsetof(struct tcp_conn, udp_local_ev));
+    if (c->closed) {
+        return;
+    }
+    if (events & (EPOLLERR | EPOLLHUP)) {
+        close_conn(c);
+        return;
+    }
+
+    uint8_t buf[UDP_PKT_MAX];
+    for (;;) {
+        union addr from;
+        memset(&from, 0, sizeof(from));
+        socklen_t from_len = sizeof(from);
+        ssize_t n = recvfrom(node->fd, buf, sizeof(buf), 0, &from.sa, &from_len);
+        if (n < 0) {
+            if (errno == EAGAIN || errno == EWOULDBLOCK) {
+                break;
+            }
+            if (errno == EINTR) {
+                continue;
+            }
+            break;
+        }
+
+        c->client_udp_addr = from;
+        c->has_client_udp_addr = true;
+        c->last_active_ms = loop_now_ms();
+
+        union addr client_dst;
+        int hdr = s5_parse_udp(buf, (size_t)n, &client_dst);
+        if (hdr < 0 || (client_dst.sa.sa_family != AF_INET && client_dst.sa.sa_family != AF_INET6)) {
+            continue;
+        }
+
+        const uint8_t *payload = buf + hdr;
+        size_t payload_len = (size_t)(n - hdr);
+
+        union addr remote_dst = client_dst;
+        struct udp_flow *flow = find_or_create_udp_flow(c, &client_dst, &remote_dst);
+        if (!flow) {
+            continue;
+        }
+
+        sendto(flow->ev.fd, payload, payload_len, MSG_NOSIGNAL,
+               &flow->remote_dst.sa, addr_socklen(&flow->remote_dst));
+    }
+}
+
+static void on_udp_remote_event(struct ev_node *node, uint32_t events) {
+    struct udp_flow *f = (struct udp_flow *)((char *)node - offsetof(struct udp_flow, ev));
+    if (!f->active || !f->owner || f->owner->closed) {
+        return;
+    }
+    if (events & (EPOLLERR | EPOLLHUP)) {
+        close_udp_flow(f);
+        return;
+    }
+
+    struct tcp_conn *c = f->owner;
+    uint8_t payload[UDP_PKT_MAX - 32];
+    uint8_t out[UDP_PKT_MAX];
+
+    for (;;) {
+        ssize_t n = recvfrom(node->fd, payload, sizeof(payload), 0, NULL, NULL);
+        if (n < 0) {
+            if (errno == EAGAIN || errno == EWOULDBLOCK) {
+                break;
+            }
+            if (errno == EINTR) {
+                continue;
+            }
+            break;
+        }
+
+        f->last_active_ms = loop_now_ms();
+        c->last_active_ms = f->last_active_ms;
+
+        if (!c->has_client_udp_addr) {
+            continue;
+        }
+
+        int hdr = s5_build_udp(out, sizeof(out), &f->client_dst);
+        if (hdr < 0 || (size_t)hdr + (size_t)n > sizeof(out)) {
+            continue;
+        }
+        memcpy(out + hdr, payload, (size_t)n);
+
+        sendto(c->udp_local_ev.fd, out, (size_t)hdr + (size_t)n, MSG_NOSIGNAL,
+               &c->client_udp_addr.sa, addr_socklen(&c->client_udp_addr));
+    }
+}
+
+static void process_handshake(struct tcp_conn *c) {
+    for (;;) {
+        if (c->closed) {
+            return;
+        }
+        size_t avail = c->c2s_len - c->c2s_off;
+        const uint8_t *p = c->c2s + c->c2s_off;
+
+        if (c->state == ST_GREET) {
+            if (avail < 2) {
+                return;
+            }
+            if (p[0] != S5_VER) {
+                close_conn(c);
+                return;
+            }
+            size_t need = 2 + (size_t)p[1];
+            if (avail < need) {
+                return;
+            }
+            c->c2s_off += need;
+            compact_c2s(c);
+
+            const uint8_t resp[2] = {S5_VER, 0x00};
+            queue_s2c(c, resp, sizeof(resp));
+            if (!flush_s2c(c)) {
+                close_conn(c);
+                return;
+            }
+            c->state = ST_REQ;
+            continue;
+        }
+
+        if (c->state == ST_REQ) {
+            struct s5_req req;
+            int used = s5_parse_request(p, avail, &req);
+            if (used == 0) {
+                return;
+            }
+            if (used < 0) {
+                close_conn(c);
+                return;
+            }
+            c->c2s_off += (size_t)used;
+            compact_c2s(c);
+
+            if (req.cmd == S5_CMD_CONNECT) {
+                start_tcp_connect(c, &req.dst);
+            } else if (req.cmd == S5_CMD_UDP) {
+                start_udp_assoc(c);
+            } else {
+                send_s5_reply(c, 0x07, 0, 0);
+                close_conn(c);
+            }
+            return;
+        }
+
+        return;
+    }
+}
+
+static void check_half_close(struct tcp_conn *c) {
+    if (c->closed || c->state != ST_RELAY) {
+        return;
+    }
+    if (c->client_eof && c->c2s_off == c->c2s_len && c->remote_ev.fd >= 0) {
+        shutdown(c->remote_ev.fd, SHUT_WR);
+    }
+    if (c->remote_eof && c->s2c_off == c->s2c_len && c->client_ev.fd >= 0) {
+        shutdown(c->client_ev.fd, SHUT_WR);
+    }
+    if (c->client_eof && c->remote_eof &&
+        c->c2s_off == c->c2s_len && c->s2c_off == c->s2c_len) {
+        close_conn(c);
+    }
+}
+
+static void on_client_event(struct ev_node *node, uint32_t events) {
+    struct tcp_conn *c = (struct tcp_conn *)((char *)node - offsetof(struct tcp_conn, client_ev));
+    if (c->closed) {
+        return;
+    }
+    if (events & EPOLLERR) {
+        close_conn(c);
+        return;
+    }
+
+    if (events & EPOLLOUT) {
+        if (!flush_s2c(c)) {
+            close_conn(c);
+            return;
+        }
+        compact_s2c(c);
+    }
+
+    if (events & (EPOLLIN | EPOLLHUP)) {
+        if (c->state == ST_UDP_ASSOC) {
+            uint8_t drain[64];
+            ssize_t n = recv(node->fd, drain, sizeof(drain), 0);
+            if (n == 0 || (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR)) {
+                close_conn(c);
+                return;
+            }
+        } else if (!c->client_eof) {
+            compact_c2s(c);
+            while (c->c2s_len < RELAY_BUF_SIZE) {
+                ssize_t n = recv(node->fd, c->c2s + c->c2s_len,
+                                 RELAY_BUF_SIZE - c->c2s_len, 0);
+                if (n > 0) {
+                    c->c2s_len += (size_t)n;
+                    c->last_active_ms = loop_now_ms();
+                } else if (n == 0) {
+                    c->client_eof = true;
+                    break;
+                } else if (errno == EAGAIN || errno == EWOULDBLOCK) {
+                    break;
+                } else if (errno == EINTR) {
+                    continue;
+                } else {
+                    close_conn(c);
+                    return;
+                }
+            }
+
+            if (c->state == ST_GREET || c->state == ST_REQ) {
+                process_handshake(c);
+                if (c->closed) {
+                    return;
+                }
+                if (c->client_eof && (c->state == ST_GREET || c->state == ST_REQ)) {
+                    close_conn(c);
+                    return;
+                }
+            } else if (c->state == ST_RELAY) {
+                if (!flush_c2s(c)) {
+                    close_conn(c);
+                    return;
+                }
+            }
+        }
+    }
+
+    check_half_close(c);
+    update_epoll(c);
+}
+
+static void on_remote_event(struct ev_node *node, uint32_t events) {
+    struct tcp_conn *c = (struct tcp_conn *)((char *)node - offsetof(struct tcp_conn, remote_ev));
+    if (c->closed) {
+        return;
+    }
+
+    if (c->state == ST_CONNECTING) {
+        int err = 0;
+        socklen_t errlen = sizeof(err);
+        if (getsockopt(node->fd, SOL_SOCKET, SO_ERROR, &err, &errlen) < 0 || err != 0) {
+            send_s5_reply(c, 0x05, 0, 0);
+            close_conn(c);
+            return;
+        }
+        enter_relay_state(c);
+        return;
+    }
+
+    if (events & EPOLLERR) {
+        close_conn(c);
+        return;
+    }
+
+    if (events & EPOLLOUT) {
+        if (!flush_c2s(c)) {
+            close_conn(c);
+            return;
+        }
+        compact_c2s(c);
+    }
+
+    if ((events & (EPOLLIN | EPOLLHUP)) && !c->remote_eof) {
+        compact_s2c(c);
+        while (c->s2c_len < RELAY_BUF_SIZE) {
+            ssize_t n = recv(node->fd, c->s2c + c->s2c_len,
+                             RELAY_BUF_SIZE - c->s2c_len, 0);
+            if (n > 0) {
+                c->s2c_len += (size_t)n;
+                c->last_active_ms = loop_now_ms();
+            } else if (n == 0) {
+                c->remote_eof = true;
+                break;
+            } else if (errno == EAGAIN || errno == EWOULDBLOCK) {
+                break;
+            } else if (errno == EINTR) {
+                continue;
+            } else {
+                close_conn(c);
+                return;
+            }
+        }
+        if (!flush_s2c(c)) {
+            close_conn(c);
+            return;
+        }
+    }
+
+    check_half_close(c);
+    update_epoll(c);
+}
+
+void relay_accept_client(int client_fd) {
+    struct tcp_conn *c = calloc(1, sizeof(*c));
+    if (!c) {
+        close(client_fd);
+        return;
+    }
+
+    int one = 1;
+    setsockopt(client_fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
+
+    c->state = ST_GREET;
+    c->last_active_ms = loop_now_ms();
+    c->client_ev.fd = client_fd;
+    c->client_ev.on_event = on_client_event;
+    c->remote_ev.fd = -1;
+    c->udp_local_ev.fd = -1;
+    for (int i = 0; i < UDP_MAX_FLOWS; i++) {
+        c->flows[i].ev.fd = -1;
+    }
+
+    conn_list_add(c);
+    if (loop_add_fd(&c->client_ev, EPOLLIN) < 0) {
+        close_conn(c);
+    }
+}
+
+void relay_sweep(uint64_t now_ms) {
+    struct tcp_conn *cur = g_conns;
+    while (cur) {
+        struct tcp_conn *next = cur->next;
+        if (cur->state == ST_CONNECTING && now_ms - cur->last_active_ms > CONNECT_TIMEOUT_MS) {
+            close_conn(cur);
+        } else if (cur->state == ST_UDP_ASSOC) {
+            for (int i = 0; i < UDP_MAX_FLOWS; i++) {
+                if (cur->flows[i].active &&
+                    now_ms - cur->flows[i].last_active_ms > UDP_IDLE_TIMEOUT_MS) {
+                    close_udp_flow(&cur->flows[i]);
+                }
+            }
+        }
+        cur = next;
+    }
+}
+
+void relay_close_all(void) {
+    while (g_conns) {
+        close_conn(g_conns);
+    }
+}

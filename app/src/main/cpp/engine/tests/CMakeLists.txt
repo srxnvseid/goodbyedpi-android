@@ -1,0 +1,19 @@
+cmake_minimum_required(VERSION 3.16)
+project(goodbyedpi_engine_tests C)
+
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+
+enable_testing()
+
+set(ENGINE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/..")
+
+add_executable(test_socks5
+    test_socks5.c
+    ${ENGINE_DIR}/socks5.c
+)
+target_include_directories(test_socks5 PRIVATE ${ENGINE_DIR})
+if(WIN32)
+    target_link_libraries(test_socks5 PRIVATE ws2_32)
+endif()
+add_test(NAME test_socks5 COMMAND test_socks5)
