@@ -90,6 +90,7 @@ add_library(goodbyedpi SHARED
     engine/loop.c
     engine/socks5.c
     engine/redirect.c
+    engine/desync.c
     engine/relay.c
 )
 target_include_directories(goodbyedpi PRIVATE

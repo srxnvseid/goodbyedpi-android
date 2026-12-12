@@ -28,3 +28,10 @@ if(WIN32)
     target_link_libraries(test_redirect PRIVATE ws2_32)
 endif()
 add_test(NAME test_redirect COMMAND test_redirect)
+
+add_executable(test_desync
+    test_desync.c
+    ${ENGINE_DIR}/desync.c
+)
+target_include_directories(test_desync PRIVATE ${ENGINE_DIR})
+add_test(NAME test_desync COMMAND test_desync)
