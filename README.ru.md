@@ -1,6 +1,6 @@
 # GoodbyeDPI Android
 
-[Azərbaycanca](README.md) | Русский | [English](README.en.md)
+[English](README.md) | [Azərbaycanca](README.az.md) | Русский
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-10B981.svg)](LICENSE)
 
