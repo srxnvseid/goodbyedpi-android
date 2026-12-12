@@ -96,6 +96,59 @@ int desync_plan(enum kind k, size_t len, const struct dcfg *c, struct step *out,
     return count;
 }
 
+int desync_exec(const uint8_t *buf, size_t len, const struct step *plan, int n,
+                const struct desync_ops *ops, void *ctx) {
+    if (!buf || !plan || n <= 0 || !ops || !ops->send_plain) {
+        return -1;
+    }
+
+    size_t sent_end = 0;
+    for (int i = 0; i < n; i++) {
+        const struct step *s = &plan[i];
+        if (s->off > len || s->len > len - s->off) {
+            return -1;
+        }
+        if (s->off + s->len <= sent_end) {
+            continue;
+        }
+
+        size_t start = (s->off < sent_end) ? sent_end : s->off;
+        size_t count = (s->off + s->len) - start;
+
+        if (s->op == S_FAKE) {
+            if (ops->send_fake) {
+                size_t committed = ops->send_fake(ctx, start, count, s->ttl, buf);
+                if (committed > 0) {
+                    sent_end = start + committed;
+                }
+            }
+            continue;
+        }
+
+        if (s->op == S_SEND_LOWTTL && ops->send_lowttl) {
+            ssize_t w = ops->send_lowttl(ctx, start, count, s->ttl, buf);
+            if (w < 0) {
+                return -1;
+            }
+            sent_end = start + (size_t)w;
+            if ((size_t)w < count) {
+                break;
+            }
+        } else {
+            ssize_t w = ops->send_plain(ctx, start, count, buf);
+            if (w < 0) {
+                return -1;
+            }
+            sent_end = start + (size_t)w;
+            if ((size_t)w < count) {
+                break;
+            }
+        }
+    }
+
+    return (int)sent_end;
+}
+
 #ifdef __linux__
 
 static bool g_fake_warned = false;
@@ -124,15 +177,16 @@ static int set_ttl(int fd, int family, int ttl) {
     return setsockopt(fd, level, opt, &ttl, sizeof(ttl));
 }
 
-static void sleep_ms(int ms) {
+static void sleep_us(long us) {
     struct timespec ts;
-    ts.tv_sec = ms / 1000;
-    ts.tv_nsec = (long)(ms % 1000) * 1000000L;
+    ts.tv_sec = us / 1000000L;
+    ts.tv_nsec = (us % 1000000L) * 1000L;
     nanosleep(&ts, NULL);
 }
 
 static void wait_notsent_zero(int fd, int max_ms) {
-    for (int elapsed = 0; elapsed < max_ms; elapsed++) {
+    int max_iters = max_ms * 4; /* 250 us per step */
+    for (int i = 0; i < max_iters; i++) {
         struct tcp_info info;
         socklen_t ilen = sizeof(info);
         if (getsockopt(fd, IPPROTO_TCP, TCP_INFO, &info, &ilen) == 0) {
@@ -142,7 +196,7 @@ static void wait_notsent_zero(int fd, int max_ms) {
         } else {
             return;
         }
-        sleep_ms(1);
+        sleep_us(250);
     }
 }
 
@@ -156,7 +210,7 @@ static ssize_t send_chunk(int fd, const uint8_t *data, size_t len) {
             continue;
         } else if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
             struct pollfd pfd = {.fd = fd, .events = POLLOUT, .revents = 0};
-            int pr = poll(&pfd, 1, 50);
+            int pr = poll(&pfd, 1, 15);
             if (pr <= 0) {
                 break;
             }
@@ -167,23 +221,16 @@ static ssize_t send_chunk(int fd, const uint8_t *data, size_t len) {
     return (ssize_t)done;
 }
 
-/*
- * Zero-copy low-TTL fake send (no root):
- *   1. mmap anonymous page(s) and write fake TLS/HTTP bytes into them.
- *   2. vmsplice(SPLICE_F_GIFT) into a pipe -> kernel references our physical page.
- *   3. Set socket TTL to fake_ttl and splice pipe -> socket.
- *   4. Wait until kernel transmits the fake segment (+3ms DMA margin).
- *   5. Overwrite the mapped page in place with the real bytes and restore TTL.
- *      When the low-TTL fake packet drops before the server, TCP retransmit
- *      delivers the real bytes with normal TTL.
- *
- * Returns bytes committed to the TCP stream (>= 0). On any kernel rejection
- * (e.g. EINVAL on vmsplice/splice), logs once and returns 0 so caller falls
- * back to split/disorder without dropping the connection.
- */
-static size_t send_fake_splice(int fd, int family, enum kind k,
-                               const uint8_t *real_buf, size_t len,
-                               uint8_t fake_ttl, int orig_ttl) {
+struct linux_send_ctx {
+    int fd;
+    int family;
+    enum kind kind;
+    int orig_ttl;
+};
+
+static size_t linux_send_fake(void *raw_ctx, size_t off, size_t len, uint8_t fake_ttl,
+                              const uint8_t *real_buf) {
+    struct linux_send_ctx *c = (struct linux_send_ctx *)raw_ctx;
     if (len == 0 || len > 65536) {
         return 0;
     }
@@ -199,7 +246,7 @@ static size_t send_fake_splice(int fd, int family, enum kind k,
         return 0;
     }
 
-    size_t flen = (k == K_TLS_HELLO)
+    size_t flen = (c->kind == K_TLS_HELLO)
                       ? fake_tls(page, map_len, len)
                       : fake_http(page, map_len, len);
     if (flen == 0) {
@@ -224,7 +271,7 @@ static size_t send_fake_splice(int fd, int family, enum kind k,
         return 0;
     }
 
-    if (set_ttl(fd, family, (int)fake_ttl) < 0) {
+    if (set_ttl(c->fd, c->family, (int)fake_ttl) < 0) {
         warn_fake_once("setsockopt TTL", errno);
         close(pfd[0]);
         close(pfd[1]);
@@ -232,10 +279,10 @@ static size_t send_fake_splice(int fd, int family, enum kind k,
         return 0;
     }
 
-    ssize_t sp = splice(pfd[0], NULL, fd, NULL, (size_t)v, SPLICE_F_NONBLOCK);
+    ssize_t sp = splice(pfd[0], NULL, c->fd, NULL, (size_t)v, SPLICE_F_NONBLOCK);
     if (sp <= 0) {
         int saved_err = errno;
-        set_ttl(fd, family, orig_ttl);
+        set_ttl(c->fd, c->family, c->orig_ttl);
         warn_fake_once("splice", saved_err);
         close(pfd[0]);
         close(pfd[1]);
@@ -243,18 +290,35 @@ static size_t send_fake_splice(int fd, int family, enum kind k,
         return 0;
     }
 
-    wait_notsent_zero(fd, 50);
-    sleep_ms(3);
+    wait_notsent_zero(c->fd, 15);
+    sleep_us(1000);
 
-    memcpy(page, real_buf, (size_t)sp);
+    memcpy(page, real_buf + off, (size_t)sp);
     __sync_synchronize();
 
-    set_ttl(fd, family, orig_ttl);
+    set_ttl(c->fd, c->family, c->orig_ttl);
     close(pfd[0]);
     close(pfd[1]);
     munmap(page, map_len);
 
     return (size_t)sp;
+}
+
+static ssize_t linux_send_lowttl(void *raw_ctx, size_t off, size_t len, uint8_t ttl,
+                                 const uint8_t *buf) {
+    struct linux_send_ctx *c = (struct linux_send_ctx *)raw_ctx;
+    bool ttl_changed = (set_ttl(c->fd, c->family, (int)ttl) == 0);
+    ssize_t w = send_chunk(c->fd, buf + off, len);
+    if (ttl_changed) {
+        wait_notsent_zero(c->fd, 15);
+        set_ttl(c->fd, c->family, c->orig_ttl);
+    }
+    return w;
+}
+
+static ssize_t linux_send_plain(void *raw_ctx, size_t off, size_t len, const uint8_t *buf) {
+    struct linux_send_ctx *c = (struct linux_send_ctx *)raw_ctx;
+    return send_chunk(c->fd, buf + off, len);
 }
 
 int desync_send(int fd, int family, const uint8_t *buf, size_t len, const struct step *plan, int n) {
@@ -265,58 +329,18 @@ int desync_send(int fd, int family, const uint8_t *buf, size_t len, const struct
     int one = 1;
     setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
 
-    enum kind k = classify(buf, len);
-    int orig_ttl = get_ttl(fd, family);
-    size_t sent_end = 0;
-
-    for (int i = 0; i < n; i++) {
-        const struct step *s = &plan[i];
-        if (s->off > len || s->len > len - s->off) {
-            return -1;
-        }
-        if (s->off + s->len <= sent_end) {
-            continue;
-        }
-
-        size_t start = (s->off < sent_end) ? sent_end : s->off;
-        size_t count = (s->off + s->len) - start;
-
-        if (s->op == S_FAKE) {
-            size_t committed = send_fake_splice(fd, family, k, buf + start, count,
-                                                s->ttl, orig_ttl);
-            if (committed > 0) {
-                sent_end = start + committed;
-            }
-            continue;
-        }
-
-        if (s->op == S_SEND_LOWTTL) {
-            bool ttl_changed = (set_ttl(fd, family, (int)s->ttl) == 0);
-            ssize_t w = send_chunk(fd, buf + start, count);
-            if (ttl_changed) {
-                wait_notsent_zero(fd, 50);
-                set_ttl(fd, family, orig_ttl);
-            }
-            if (w < 0) {
-                return -1;
-            }
-            sent_end = start + (size_t)w;
-            if ((size_t)w < count) {
-                break;
-            }
-        } else {
-            ssize_t w = send_chunk(fd, buf + start, count);
-            if (w < 0) {
-                return -1;
-            }
-            sent_end = start + (size_t)w;
-            if ((size_t)w < count) {
-                break;
-            }
-        }
-    }
-
-    return (int)sent_end;
+    struct linux_send_ctx ctx = {
+        .fd = fd,
+        .family = family,
+        .kind = classify(buf, len),
+        .orig_ttl = get_ttl(fd, family)
+    };
+    struct desync_ops ops = {
+        .send_fake = linux_send_fake,
+        .send_lowttl = linux_send_lowttl,
+        .send_plain = linux_send_plain
+    };
+    return desync_exec(buf, len, plan, n, &ops, &ctx);
 }
 
 #else

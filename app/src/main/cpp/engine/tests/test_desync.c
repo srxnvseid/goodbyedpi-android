@@ -106,6 +106,113 @@ static void plan_too_short(void) {
     assert(desync_plan(K_TLS_HELLO, 0, &cfg, steps, 8) == 0);
 }
 
+struct mock_io {
+    int fake_calls;
+    int lowttl_calls;
+    int send_calls;
+    size_t fake_return;
+    uint8_t captured[1024];
+    size_t captured_len;
+};
+
+static size_t mock_fake(void *ctx, size_t off, size_t len, uint8_t ttl, const uint8_t *buf) {
+    struct mock_io *m = (struct mock_io *)ctx;
+    (void)ttl;
+    m->fake_calls++;
+    size_t take = m->fake_return < len ? m->fake_return : len;
+    if (take > 0) {
+        memcpy(m->captured + m->captured_len, buf + off, take);
+        m->captured_len += take;
+    }
+    return take;
+}
+
+static ssize_t mock_lowttl(void *ctx, size_t off, size_t len, uint8_t ttl, const uint8_t *buf) {
+    struct mock_io *m = (struct mock_io *)ctx;
+    assert(ttl == 1);
+    m->lowttl_calls++;
+    memcpy(m->captured + m->captured_len, buf + off, len);
+    m->captured_len += len;
+    return (ssize_t)len;
+}
+
+static ssize_t mock_send(void *ctx, size_t off, size_t len, const uint8_t *buf) {
+    struct mock_io *m = (struct mock_io *)ctx;
+    m->send_calls++;
+    memcpy(m->captured + m->captured_len, buf + off, len);
+    m->captured_len += len;
+    return (ssize_t)len;
+}
+
+static void desync_exec_fake_succeeds_no_duplicate(void) {
+    uint8_t payload[517];
+    for (size_t i = 0; i < sizeof(payload); i++) {
+        payload[i] = (uint8_t)(i & 0xff);
+    }
+    struct dcfg cfg = {.split_pos = 2, .disorder = true, .fake = true, .fake_ttl = 8};
+    struct step steps[4];
+    int n = desync_plan(K_TLS_HELLO, sizeof(payload), &cfg, steps, 4);
+
+    struct mock_io io;
+    memset(&io, 0, sizeof(io));
+    io.fake_return = sizeof(payload);
+    struct desync_ops ops = {.send_fake = mock_fake, .send_lowttl = mock_lowttl, .send_plain = mock_send};
+
+    int sent = desync_exec(payload, sizeof(payload), steps, n, &ops, &io);
+    assert(sent == 517);
+    assert(io.fake_calls == 1);
+    assert(io.lowttl_calls == 0);
+    assert(io.send_calls == 0);
+    assert(io.captured_len == 517);
+    assert(memcmp(io.captured, payload, sizeof(payload)) == 0);
+}
+
+static void desync_exec_fake_fails_falls_back_to_disorder(void) {
+    uint8_t payload[517];
+    for (size_t i = 0; i < sizeof(payload); i++) {
+        payload[i] = (uint8_t)((i * 3) & 0xff);
+    }
+    struct dcfg cfg = {.split_pos = 2, .disorder = true, .fake = true, .fake_ttl = 8};
+    struct step steps[4];
+    int n = desync_plan(K_TLS_HELLO, sizeof(payload), &cfg, steps, 4);
+
+    struct mock_io io;
+    memset(&io, 0, sizeof(io));
+    io.fake_return = 0; /* Simulate EINVAL on vmsplice/splice */
+    struct desync_ops ops = {.send_fake = mock_fake, .send_lowttl = mock_lowttl, .send_plain = mock_send};
+
+    int sent = desync_exec(payload, sizeof(payload), steps, n, &ops, &io);
+    assert(sent == 517);
+    assert(io.fake_calls == 1);
+    assert(io.lowttl_calls == 1);
+    assert(io.send_calls == 1);
+    assert(io.captured_len == 517);
+    assert(memcmp(io.captured, payload, sizeof(payload)) == 0);
+}
+
+static void desync_exec_partial_fake_sends_remainder(void) {
+    uint8_t payload[517];
+    for (size_t i = 0; i < sizeof(payload); i++) {
+        payload[i] = (uint8_t)((i * 7) & 0xff);
+    }
+    struct dcfg cfg = {.split_pos = 2, .disorder = true, .fake = true, .fake_ttl = 8};
+    struct step steps[4];
+    int n = desync_plan(K_TLS_HELLO, sizeof(payload), &cfg, steps, 4);
+
+    struct mock_io io;
+    memset(&io, 0, sizeof(io));
+    io.fake_return = 100;
+    struct desync_ops ops = {.send_fake = mock_fake, .send_lowttl = mock_lowttl, .send_plain = mock_send};
+
+    int sent = desync_exec(payload, sizeof(payload), steps, n, &ops, &io);
+    assert(sent == 517);
+    assert(io.fake_calls == 1);
+    assert(io.lowttl_calls == 0);
+    assert(io.send_calls == 1);
+    assert(io.captured_len == 517);
+    assert(memcmp(io.captured, payload, sizeof(payload)) == 0);
+}
+
 int main(void) {
     classify_tls_client_hello();
     classify_http_get();
@@ -114,6 +221,9 @@ int main(void) {
     plan_minus9_tls();
     plan_other_passthrough();
     plan_too_short();
-    printf("test_desync: all 7 tests passed\n");
+    desync_exec_fake_succeeds_no_duplicate();
+    desync_exec_fake_fails_falls_back_to_disorder();
+    desync_exec_partial_fake_sends_remainder();
+    printf("test_desync: all 10 tests passed\n");
     return 0;
 }

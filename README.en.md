@@ -37,6 +37,6 @@ If Android's **Private DNS** is set to a custom hostname, Android bypasses the a
 
 Open Settings → **Advanced**, change a value, then turn protection OFF and back ON:
 
-- **Fake packet TTL**: default `8`. Try `5` or `6`.
-- **Split position**: default `2`. Try `1`.
+- **Fake packet TTL**: default `8`. Try `5` or `6`, or turn Fake packet off if a nearby site fails.
+- **Split position**: default `2` (used when Fake packet is off or unsupported by the kernel). Try `1`.
 - **Fake packet**: turn off to test split and disorder on its own.

@@ -72,4 +72,13 @@ class VpnSetupTest {
         assertTrue(yaml.contains("port: 10808"))
         assertTrue(yaml.contains("udp: 'udp'"))
     }
+
+    @Test
+    fun service_action_handles_always_on_vpn() {
+        assertEquals(ServiceAction.START, resolveServiceAction(DpiVpnService.ACTION_START))
+        assertEquals(ServiceAction.START, resolveServiceAction("android.net.VpnService"))
+        assertEquals(ServiceAction.START, resolveServiceAction(null))
+        assertEquals(ServiceAction.STOP, resolveServiceAction(DpiVpnService.ACTION_STOP))
+        assertEquals(ServiceAction.IGNORE, resolveServiceAction("io.github.srxnvseid.goodbyedpi.UNKNOWN"))
+    }
 }

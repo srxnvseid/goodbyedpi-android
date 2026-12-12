@@ -16,7 +16,22 @@ import androidx.core.app.NotificationCompat
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.concurrent.CopyOnWriteArraySet
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+
+enum class ServiceAction {
+    START,
+    STOP,
+    IGNORE
+}
+
+fun resolveServiceAction(action: String?): ServiceAction = when (action) {
+    DpiVpnService.ACTION_START,
+    VpnService.SERVICE_INTERFACE,
+    null -> ServiceAction.START
+    DpiVpnService.ACTION_STOP -> ServiceAction.STOP
+    else -> ServiceAction.IGNORE
+}
 
 interface VpnBuilderLike {
     fun setSession(session: String)
@@ -53,41 +68,55 @@ fun configureBuilder(b: VpnBuilderLike, ipv6: Boolean, own: String) {
 class DpiVpnService : VpnService() {
 
     private val lock = Any()
+    private val ctrlExecutor = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "gdpi-ctrl")
+    }
+    private val tunnelActive = AtomicBoolean(false)
+    private val stopping = AtomicBoolean(false)
+
     private var tunInterface: ParcelFileDescriptor? = null
     private var engineThread: Thread? = null
     private var tunnelThread: Thread? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
-            ACTION_STOP -> {
-                stopVpn()
-                return START_NOT_STICKY
+        return when (resolveServiceAction(intent?.action)) {
+            ServiceAction.STOP -> {
+                stopping.set(true)
+                ctrlExecutor.execute { stopVpn() }
+                START_NOT_STICKY
             }
-            ACTION_START, null -> {
-                startVpn()
-                return START_STICKY
+            ServiceAction.START -> {
+                stopping.set(false)
+                startForegroundCompat()
+                ctrlExecutor.execute { startVpn() }
+                START_STICKY
             }
-            else -> return START_NOT_STICKY
+            ServiceAction.IGNORE -> START_NOT_STICKY
         }
     }
 
     override fun onRevoke() {
-        stopVpn()
+        stopping.set(true)
+        ctrlExecutor.execute { stopVpn() }
         super.onRevoke()
     }
 
     override fun onDestroy() {
-        stopVpn()
+        stopping.set(true)
+        ctrlExecutor.execute { stopVpn() }
+        ctrlExecutor.shutdown()
         super.onDestroy()
     }
 
     private fun startVpn() {
         synchronized(lock) {
-            if (running.get()) {
+            if (running.get() || stopping.get()) {
+                if (stopping.get()) {
+                    stopForegroundCompat()
+                    stopSelf()
+                }
                 return
             }
-
-            startForegroundCompat()
 
             val settings = Settings(this)
             val port = LaptopConfig.SOCKS_PORT
@@ -99,13 +128,16 @@ class DpiVpnService : VpnService() {
             val eThread = Thread({
                 val rc = Native.engineRun(port, splitPos, fakeOn, fakeTtl, ipv6)
                 Log.i(TAG, "engineRun exited with $rc")
+                onNativeThreadExited()
             }, "gdpi-engine")
             engineThread = eThread
             eThread.start()
 
-            if (!waitForPort(port, 3000L)) {
-                Log.e(TAG, "Engine failed to bind port $port within 3s")
+            if (!waitForPort(port, 3000L) || stopping.get()) {
+                Log.e(TAG, "Engine failed to bind port $port within 3s (or stopped)")
                 cleanupLocked()
+                setRunning(false)
+                requestTileUpdate()
                 stopForegroundCompat()
                 stopSelf()
                 return
@@ -114,9 +146,15 @@ class DpiVpnService : VpnService() {
             val builder = Builder()
             configureBuilder(RealVpnBuilder(builder), ipv6 = ipv6, own = packageName)
             val tun = builder.establish()
-            if (tun == null) {
-                Log.e(TAG, "VpnService.Builder.establish() returned null")
+            if (tun == null || stopping.get()) {
+                Log.e(TAG, "VpnService.Builder.establish() returned null (or stopped)")
+                try {
+                    tun?.close()
+                } catch (_: Exception) {
+                }
                 cleanupLocked()
+                setRunning(false)
+                requestTileUpdate()
                 stopForegroundCompat()
                 stopSelf()
                 return
@@ -126,8 +164,14 @@ class DpiVpnService : VpnService() {
             val yaml = buildTunnelYaml(port)
             val fd = tun.fd
             val tThread = Thread({
-                val rc = Native.tunnelRun(yaml, fd)
-                Log.i(TAG, "tunnelRun exited with $rc")
+                tunnelActive.set(true)
+                try {
+                    val rc = Native.tunnelRun(yaml, fd)
+                    Log.i(TAG, "tunnelRun exited with $rc")
+                } finally {
+                    tunnelActive.set(false)
+                    onNativeThreadExited()
+                }
             }, "gdpi-tunnel")
             tunnelThread = tThread
             tThread.start()
@@ -137,8 +181,19 @@ class DpiVpnService : VpnService() {
         }
     }
 
+    private fun onNativeThreadExited() {
+        if (running.get() && !stopping.get()) {
+            stopping.set(true)
+            try {
+                ctrlExecutor.execute { stopVpn() }
+            } catch (_: Exception) {
+            }
+        }
+    }
+
     private fun stopVpn() {
         synchronized(lock) {
+            stopping.set(true)
             cleanupLocked()
             setRunning(false)
             requestTileUpdate()
@@ -150,7 +205,9 @@ class DpiVpnService : VpnService() {
     private fun cleanupLocked() {
         // Stop in reverse order: tunnel -> tun fd -> engine
         tunnelThread?.let { t ->
-            Native.tunnelStop()
+            if (tunnelActive.get()) {
+                Native.tunnelStop()
+            }
             try {
                 t.join(3000L)
             } catch (_: InterruptedException) {
@@ -190,7 +247,7 @@ class DpiVpnService : VpnService() {
 
     private fun waitForPort(port: Int, timeoutMs: Long): Boolean {
         val deadline = System.currentTimeMillis() + timeoutMs
-        while (System.currentTimeMillis() < deadline) {
+        while (System.currentTimeMillis() < deadline && !stopping.get()) {
             try {
                 Socket().use { s ->
                     s.connect(InetSocketAddress("127.0.0.1", port), 150)

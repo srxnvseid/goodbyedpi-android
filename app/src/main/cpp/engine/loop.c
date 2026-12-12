@@ -145,6 +145,15 @@ void engine_stop(void) {
 
 int engine_run(int port, const struct engine_cfg *cfg) {
     signal(SIGPIPE, SIG_IGN);
+
+    pthread_mutex_lock(&g_lock);
+    if (g_stop_requested) {
+        g_stop_requested = false;
+        pthread_mutex_unlock(&g_lock);
+        return 0;
+    }
+    pthread_mutex_unlock(&g_lock);
+
     relay_set_config(cfg);
 
     int listen_fd = socket(AF_INET, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
@@ -190,9 +199,16 @@ int engine_run(int port, const struct engine_cfg *cfg) {
     }
 
     pthread_mutex_lock(&g_lock);
+    if (g_stop_requested) {
+        g_stop_requested = false;
+        pthread_mutex_unlock(&g_lock);
+        close(wfd);
+        close(epfd);
+        close(listen_fd);
+        return 0;
+    }
     g_epoll_fd = epfd;
     g_wake_fd = wfd;
-    g_stop_requested = false;
     pthread_mutex_unlock(&g_lock);
 
     struct ev_node listen_node = {.fd = listen_fd, .on_event = on_listen_event};
@@ -254,6 +270,7 @@ int engine_run(int port, const struct engine_cfg *cfg) {
     pthread_mutex_lock(&g_lock);
     g_wake_fd = -1;
     g_epoll_fd = -1;
+    g_stop_requested = false;
     pthread_mutex_unlock(&g_lock);
 
     close(wfd);

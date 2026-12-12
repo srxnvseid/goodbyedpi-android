@@ -16,11 +16,13 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
-#define RELAY_BUF_SIZE      16384
-#define UDP_MAX_FLOWS       32
-#define UDP_PKT_MAX         65536
-#define CONNECT_TIMEOUT_MS  15000ULL
-#define UDP_IDLE_TIMEOUT_MS 60000ULL
+#define RELAY_BUF_SIZE       16384
+#define UDP_MAX_FLOWS        32
+#define UDP_PKT_MAX          65536
+#define HANDSHAKE_TIMEOUT_MS 15000ULL
+#define CONNECT_TIMEOUT_MS   15000ULL
+#define TCP_IDLE_TIMEOUT_MS  300000ULL
+#define UDP_IDLE_TIMEOUT_MS  60000ULL
 
 enum conn_state {
     ST_GREET = 0,
@@ -721,12 +723,18 @@ static void on_client_event(struct ev_node *node, uint32_t events) {
                 close_conn(c);
                 return;
             }
+            if (events & EPOLLHUP) {
+                close_conn(c);
+                return;
+            }
         } else if (!c->client_eof) {
             compact_c2s(c);
+            bool did_read = false;
             while (c->c2s_len < RELAY_BUF_SIZE) {
                 ssize_t n = recv(node->fd, c->c2s + c->c2s_len,
                                  RELAY_BUF_SIZE - c->c2s_len, 0);
                 if (n > 0) {
+                    did_read = true;
                     c->c2s_len += (size_t)n;
                     c->last_active_ms = loop_now_ms();
                 } else if (n == 0) {
@@ -740,6 +748,12 @@ static void on_client_event(struct ev_node *node, uint32_t events) {
                     close_conn(c);
                     return;
                 }
+            }
+
+            if ((events & EPOLLHUP) && !did_read) {
+                /* Peer fully hung up (no read or write possible); avoid EPOLLHUP spin */
+                close_conn(c);
+                return;
             }
 
             if (c->state == ST_GREET || c->state == ST_REQ) {
@@ -757,6 +771,9 @@ static void on_client_event(struct ev_node *node, uint32_t events) {
                     return;
                 }
             }
+        } else if (events & EPOLLHUP) {
+            close_conn(c);
+            return;
         }
     }
 
@@ -795,27 +812,44 @@ static void on_remote_event(struct ev_node *node, uint32_t events) {
         compact_c2s(c);
     }
 
-    if ((events & (EPOLLIN | EPOLLHUP)) && !c->remote_eof) {
-        compact_s2c(c);
-        while (c->s2c_len < RELAY_BUF_SIZE) {
-            ssize_t n = recv(node->fd, c->s2c + c->s2c_len,
-                             RELAY_BUF_SIZE - c->s2c_len, 0);
-            if (n > 0) {
-                c->s2c_len += (size_t)n;
-                c->last_active_ms = loop_now_ms();
-            } else if (n == 0) {
-                c->remote_eof = true;
-                break;
-            } else if (errno == EAGAIN || errno == EWOULDBLOCK) {
-                break;
-            } else if (errno == EINTR) {
-                continue;
-            } else {
+    if (events & (EPOLLIN | EPOLLHUP)) {
+        if (!c->remote_eof) {
+            compact_s2c(c);
+            bool did_read = false;
+            while (c->s2c_len < RELAY_BUF_SIZE) {
+                ssize_t n = recv(node->fd, c->s2c + c->s2c_len,
+                                 RELAY_BUF_SIZE - c->s2c_len, 0);
+                if (n > 0) {
+                    did_read = true;
+                    c->s2c_len += (size_t)n;
+                    c->last_active_ms = loop_now_ms();
+                } else if (n == 0) {
+                    c->remote_eof = true;
+                    break;
+                } else if (errno == EAGAIN || errno == EWOULDBLOCK) {
+                    break;
+                } else if (errno == EINTR) {
+                    continue;
+                } else {
+                    close_conn(c);
+                    return;
+                }
+            }
+            if (!flush_s2c(c)) {
                 close_conn(c);
                 return;
             }
-        }
-        if (!flush_s2c(c)) {
+            if ((events & EPOLLHUP) && !did_read) {
+                if (c->s2c_off == c->s2c_len) {
+                    close_conn(c);
+                    return;
+                }
+                c->remote_eof = true;
+                loop_del_fd(c->remote_ev.fd);
+                close(c->remote_ev.fd);
+                c->remote_ev.fd = -1;
+            }
+        } else if (events & EPOLLHUP) {
             close_conn(c);
             return;
         }
@@ -855,7 +889,14 @@ void relay_sweep(uint64_t now_ms) {
     struct tcp_conn *cur = g_conns;
     while (cur) {
         struct tcp_conn *next = cur->next;
-        if (cur->state == ST_CONNECTING && now_ms - cur->last_active_ms > CONNECT_TIMEOUT_MS) {
+        if ((cur->state == ST_GREET || cur->state == ST_REQ) &&
+            now_ms - cur->last_active_ms > HANDSHAKE_TIMEOUT_MS) {
+            close_conn(cur);
+        } else if (cur->state == ST_CONNECTING &&
+                   now_ms - cur->last_active_ms > CONNECT_TIMEOUT_MS) {
+            close_conn(cur);
+        } else if (cur->state == ST_RELAY &&
+                   now_ms - cur->last_active_ms > TCP_IDLE_TIMEOUT_MS) {
             close_conn(cur);
         } else if (cur->state == ST_UDP_ASSOC) {
             for (int i = 0; i < UDP_MAX_FLOWS; i++) {
