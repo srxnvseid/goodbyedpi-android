@@ -1,4 +1,6 @@
 #include "relay.h"
+#include "config.h"
+#include "desync.h"
 #include "loop.h"
 #include "redirect.h"
 #include "socks5.h"
@@ -47,6 +49,8 @@ struct tcp_conn {
     bool closed;
     bool client_eof;
     bool remote_eof;
+    bool desync_done;
+    int remote_family;
     uint64_t last_active_ms;
 
     struct ev_node client_ev;
@@ -252,6 +256,32 @@ static bool flush_s2c(struct tcp_conn *c) {
 }
 
 static bool flush_c2s(struct tcp_conn *c) {
+    if (!c->desync_done && c->c2s_off < c->c2s_len) {
+        const uint8_t *p = c->c2s + c->c2s_off;
+        size_t avail = c->c2s_len - c->c2s_off;
+        struct dcfg cfg = {
+            .split_pos = GDPI_SPLIT_POS,
+            .disorder = GDPI_DISORDER,
+            .fake = false,
+            .fake_ttl = GDPI_FAKE_TTL
+        };
+        struct step plan[4];
+        enum kind k = classify(p, avail);
+        int nsteps = desync_plan(k, avail, &cfg, plan, 4);
+        int sent = desync_send(c->remote_ev.fd, c->remote_family, p, avail, plan, nsteps);
+        if (sent < 0) {
+            return false;
+        }
+        c->c2s_off += (size_t)sent;
+        c->desync_done = true;
+        c->last_active_ms = loop_now_ms();
+        if (c->c2s_off == c->c2s_len) {
+            c->c2s_off = 0;
+            c->c2s_len = 0;
+            return true;
+        }
+    }
+
     while (c->c2s_off < c->c2s_len) {
         ssize_t n = send(c->remote_ev.fd, c->c2s + c->c2s_off,
                          c->c2s_len - c->c2s_off, MSG_NOSIGNAL);
@@ -325,6 +355,7 @@ static void start_tcp_connect(struct tcp_conn *c, const union addr *requested) {
     int one = 1;
     setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
 
+    c->remote_family = target.sa.sa_family;
     c->remote_ev.fd = fd;
     c->remote_ev.on_event = on_remote_event;
 

@@ -1,0 +1,38 @@
+#ifndef GDPI_DESYNC_H
+#define GDPI_DESYNC_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+enum kind {
+    K_OTHER = 0,
+    K_TLS_HELLO,
+    K_HTTP
+};
+
+struct dcfg {
+    size_t split_pos;
+    bool disorder;
+    bool fake;
+    uint8_t fake_ttl;
+};
+
+enum step_op {
+    S_FAKE = 0,
+    S_SEND_LOWTTL,
+    S_SEND
+};
+
+struct step {
+    enum step_op op;
+    size_t off;
+    size_t len;
+    uint8_t ttl;
+};
+
+enum kind classify(const uint8_t *buf, size_t len);
+int desync_plan(enum kind k, size_t len, const struct dcfg *c, struct step *out, int max);
+int desync_send(int fd, int family, const uint8_t *buf, size_t len, const struct step *plan, int n);
+
+#endif /* GDPI_DESYNC_H */
