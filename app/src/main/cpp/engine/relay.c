@@ -1,6 +1,8 @@
 #include "relay.h"
 #include "config.h"
 #include "desync.h"
+#include "dnsfb.h"
+#include "guard.h"
 #include "loop.h"
 #include "quic.h"
 #include "redirect.h"
@@ -17,6 +19,9 @@
 #include <sys/epoll.h>
 #include <sys/socket.h>
 #include <unistd.h>
+#ifdef __linux__
+#include <sys/utsname.h>
+#endif
 
 #define RELAY_BUF_SIZE       32768
 #define UDP_MAX_FLOWS        32
@@ -25,6 +30,26 @@
 #define CONNECT_TIMEOUT_MS   15000ULL
 #define TCP_IDLE_TIMEOUT_MS  300000ULL
 #define UDP_IDLE_TIMEOUT_MS  60000ULL
+#define DNS_PEND_MAX         8
+#define DNS_QUERY_MAX        512
+#define DNS_PEND_TTL_MS      5000ULL
+
+/* Fake-guard probe of one TLS connection that used the decoy. */
+enum fake_probe {
+    PROBE_NONE = 0,
+    PROBE_WAIT_SERVER,  /* decoy sent, waiting for the server's first bytes */
+    PROBE_WAIT_CLIENT   /* server answered, waiting for the client's next flight */
+};
+
+/* A DNS query waiting for an answer, kept so it can be re-sent to fallbacks. */
+struct dns_pend {
+    bool used;
+    bool fb_sent;
+    uint16_t id;
+    uint16_t len;
+    uint64_t sent_ms;
+    uint8_t q[DNS_QUERY_MAX];
+};
 
 enum conn_state {
     ST_GREET = 0,
@@ -43,6 +68,8 @@ struct udp_flow {
     union addr remote_dst;
     uint64_t last_active_ms;
     bool active;
+    bool is_dns;
+    struct dns_pend *pend; /* DNS_PEND_MAX entries, allocated on first query */
 };
 
 struct tcp_conn {
@@ -54,6 +81,7 @@ struct tcp_conn {
     bool client_eof;
     bool remote_eof;
     bool desync_done;
+    uint8_t fake_probe;
     int remote_family;
     uint64_t last_active_ms;
 
@@ -86,7 +114,19 @@ static struct engine_cfg g_cfg = {
     .host_split = false
 };
 
+static bool kernel_supports_fake(void) {
+#ifdef __linux__
+    struct utsname u;
+    if (uname(&u) == 0) {
+        return guard_kernel_release_ok(u.release);
+    }
+#endif
+    return true;
+}
+
 void relay_set_config(const struct engine_cfg *cfg) {
+    dnsfb_reset();
+    guard_reset(cfg ? cfg->fake_on : GDPI_FAKE, kernel_supports_fake());
     if (!cfg) {
         g_cfg.split_pos = GDPI_SPLIT_POS;
         g_cfg.fake_on = GDPI_FAKE;
@@ -211,6 +251,9 @@ static void close_udp_flow(struct udp_flow *f) {
         close(f->ev.fd);
         f->ev.fd = -1;
     }
+    free(f->pend);
+    f->pend = NULL;
+    f->is_dns = false;
     f->active = false;
 }
 
@@ -346,14 +389,19 @@ static bool flush_c2s(struct tcp_conn *c) {
         struct dcfg cfg = {
             .split_pos = split,
             .disorder = g_cfg.disorder,
-            .fake = g_cfg.fake_on,
+            .fake = g_cfg.fake_on && guard_fake_allowed(),
             .fake_ttl = (uint8_t)g_cfg.fake_ttl
         };
         struct step plan[4];
         int nsteps = desync_plan(k, avail, &cfg, plan, 4);
-        int sent = desync_send(c->remote_ev.fd, c->remote_family, p, avail, plan, nsteps);
+        bool fake_used = false;
+        int sent = desync_send(c->remote_ev.fd, c->remote_family, p, avail, plan, nsteps,
+                               &fake_used);
         if (sent < 0) {
             return false;
+        }
+        if (fake_used && k == K_TLS_HELLO) {
+            c->fake_probe = PROBE_WAIT_SERVER;
         }
         c->c2s_off += (size_t)sent;
         c->desync_done = true;
@@ -419,7 +467,16 @@ static void enter_relay_state(struct tcp_conn *c) {
 
 static void start_tcp_connect(struct tcp_conn *c, const union addr *requested) {
     union addr target;
-    redirect_tcp_target(requested, &target);
+    if (!redirect_dns(requested, &target)) {
+        target = *requested;
+    } else if (dnsfb_primary_suspect()) {
+        /* DNS over TCP while the upstream is unreachable: use a fallback. */
+        union addr fb[DNSFB_MAX_TARGETS];
+        int nfb = dnsfb_targets(target.sa.sa_family, fb, DNSFB_MAX_TARGETS);
+        if (nfb > 0) {
+            target = fb[0];
+        }
+    }
 
     if (!g_cfg.ipv6 && target.sa.sa_family == AF_INET6) {
         send_s5_reply(c, 0x04, 0, 0);
@@ -559,6 +616,8 @@ static struct udp_flow *find_or_create_udp_flow(struct tcp_conn *c,
     f->remote_dst = *remote_dst;
     f->last_active_ms = now;
     f->active = true;
+    f->is_dns = false;
+    f->pend = NULL;
 
     if (loop_add_fd(&f->ev, EPOLLIN) < 0) {
         close(rfd);
@@ -568,6 +627,83 @@ static struct udp_flow *find_or_create_udp_flow(struct tcp_conn *c,
     }
 
     return f;
+}
+
+static void dns_send_fallbacks(struct udp_flow *f, const uint8_t *q, size_t len) {
+    union addr fb[DNSFB_MAX_TARGETS];
+    int n = dnsfb_targets(f->remote_dst.sa.sa_family, fb, DNSFB_MAX_TARGETS);
+    for (int i = 0; i < n; i++) {
+        sendto(f->ev.fd, q, len, MSG_NOSIGNAL, &fb[i].sa, addr_socklen(&fb[i]));
+    }
+}
+
+/* Remember a DNS query so it can go to the fallbacks if the upstream is silent. */
+static void dns_track(struct udp_flow *f, const uint8_t *q, size_t len) {
+    if (len < 12 || len > DNS_QUERY_MAX) {
+        return;
+    }
+    if (!f->pend) {
+        f->pend = calloc(DNS_PEND_MAX, sizeof(struct dns_pend));
+        if (!f->pend) {
+            return;
+        }
+    }
+    uint64_t now = loop_now_ms();
+    int slot = 0;
+    uint64_t oldest = UINT64_MAX;
+    for (int i = 0; i < DNS_PEND_MAX; i++) {
+        if (!f->pend[i].used) {
+            slot = i;
+            break;
+        }
+        if (f->pend[i].sent_ms < oldest) {
+            oldest = f->pend[i].sent_ms;
+            slot = i;
+        }
+    }
+    struct dns_pend *p = &f->pend[slot];
+    p->used = true;
+    p->id = (uint16_t)((q[0] << 8) | q[1]);
+    p->len = (uint16_t)len;
+    p->sent_ms = now;
+    memcpy(p->q, q, len);
+    p->fb_sent = false;
+    if (dnsfb_primary_suspect()) {
+        /* Upstream is known to be unreachable: do not make every lookup wait. */
+        dns_send_fallbacks(f, q, len);
+        p->fb_sent = true;
+    }
+}
+
+static void dns_untrack(struct udp_flow *f, uint16_t id) {
+    if (!f->pend) {
+        return;
+    }
+    for (int i = 0; i < DNS_PEND_MAX; i++) {
+        if (f->pend[i].used && f->pend[i].id == id) {
+            f->pend[i].used = false;
+        }
+    }
+}
+
+static void dns_tick_flow(struct udp_flow *f, uint64_t now) {
+    if (!f->active || !f->is_dns || !f->pend || f->ev.fd < 0) {
+        return;
+    }
+    for (int i = 0; i < DNS_PEND_MAX; i++) {
+        struct dns_pend *p = &f->pend[i];
+        if (!p->used) {
+            continue;
+        }
+        uint64_t age = now - p->sent_ms;
+        if (age > DNS_PEND_TTL_MS) {
+            p->used = false;
+        } else if (!p->fb_sent && age >= DNSFB_TIMEOUT_MS) {
+            dnsfb_primary_timeout();
+            dns_send_fallbacks(f, p->q, p->len);
+            p->fb_sent = true;
+        }
+    }
 }
 
 static void on_udp_local_event(struct ev_node *node, uint32_t events) {
@@ -630,16 +766,21 @@ static void on_udp_local_event(struct ev_node *node, uint32_t events) {
         size_t payload_len = (size_t)(n - hdr);
 
         union addr remote_dst;
-        if (!redirect_dns(&client_dst, &remote_dst)) {
+        bool is_dns = redirect_dns(&client_dst, &remote_dst);
+        if (!is_dns) {
             remote_dst = client_dst;
         }
         struct udp_flow *flow = find_or_create_udp_flow(c, &client_dst, &remote_dst);
         if (!flow) {
             continue;
         }
+        flow->is_dns = is_dns;
 
         sendto(flow->ev.fd, payload, payload_len, MSG_NOSIGNAL,
                &flow->remote_dst.sa, addr_socklen(&flow->remote_dst));
+        if (is_dns) {
+            dns_track(flow, payload, payload_len);
+        }
     }
 }
 
@@ -674,6 +815,15 @@ static void on_udp_remote_event(struct ev_node *node, uint32_t events) {
 
         f->last_active_ms = loop_now_ms();
         c->last_active_ms = f->last_active_ms;
+
+        if (f->is_dns) {
+            if (addr_equal(&from_upstream, &f->remote_dst)) {
+                dnsfb_primary_reply();
+            }
+            if (n >= 2) {
+                dns_untrack(f, (uint16_t)((payload[0] << 8) | payload[1]));
+            }
+        }
 
         if (!c->has_client_udp_addr) {
             continue;
@@ -799,6 +949,7 @@ static void on_client_event(struct ev_node *node, uint32_t events) {
             }
         } else if (!c->client_eof) {
             compact_c2s(c);
+            size_t c2s_before = c->c2s_len;
             bool did_read = false;
             while (c->c2s_len < RELAY_BUF_SIZE) {
                 ssize_t n = recv(node->fd, c->c2s + c->c2s_len,
@@ -817,6 +968,18 @@ static void on_client_event(struct ev_node *node, uint32_t events) {
                 } else {
                     close_conn(c);
                     return;
+                }
+            }
+
+            if (c->fake_probe == PROBE_WAIT_CLIENT) {
+                if (c->c2s_len > c2s_before) {
+                    /* After the server's hello a working TLS client goes on with
+                     * the handshake; a broken one sends an alert (0x15). */
+                    guard_report(c->c2s[c2s_before] != 0x15);
+                    c->fake_probe = PROBE_NONE;
+                } else if (c->client_eof) {
+                    guard_report(false);
+                    c->fake_probe = PROBE_NONE;
                 }
             }
 
@@ -885,6 +1048,7 @@ static void on_remote_event(struct ev_node *node, uint32_t events) {
     if (events & (EPOLLIN | EPOLLHUP)) {
         if (!c->remote_eof) {
             compact_s2c(c);
+            size_t s2c_before = c->s2c_len;
             bool did_read = false;
             while (c->s2c_len < RELAY_BUF_SIZE) {
                 ssize_t n = recv(node->fd, c->s2c + c->s2c_len,
@@ -903,6 +1067,15 @@ static void on_remote_event(struct ev_node *node, uint32_t events) {
                 } else {
                     close_conn(c);
                     return;
+                }
+            }
+            if (c->fake_probe == PROBE_WAIT_SERVER && c->s2c_len > s2c_before) {
+                if (c->s2c[s2c_before] == 0x15) {
+                    /* Server rejected the hello it got: it saw the decoy. */
+                    guard_report(false);
+                    c->fake_probe = PROBE_NONE;
+                } else {
+                    c->fake_probe = PROBE_WAIT_CLIENT;
                 }
             }
             if (!flush_s2c(c)) {
@@ -977,6 +1150,17 @@ void relay_sweep(uint64_t now_ms) {
             }
         }
         cur = next;
+    }
+}
+
+void relay_tick(uint64_t now_ms) {
+    for (struct tcp_conn *cur = g_conns; cur; cur = cur->next) {
+        if (cur->state != ST_UDP_ASSOC || cur->closed) {
+            continue;
+        }
+        for (int i = 0; i < UDP_MAX_FLOWS; i++) {
+            dns_tick_flow(&cur->flows[i], now_ms);
+        }
     }
 }
 
