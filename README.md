@@ -37,9 +37,20 @@ If Android's **Private DNS** is set to a custom hostname, Android bypasses the a
 - Turn on **Start when the phone turns on** in the app's **Settings** (works after VPN permission has been granted once).
 - If you want Android to never stop the app, tap **Settings → Always-on VPN** and turn on Always-on VPN for GoodbyeDPI in Android's VPN settings.
 
-## If a site does not open (Advanced settings)
+## Updates
 
-Open **Settings → Advanced**, adjust a value, then turn protection OFF and back ON:
+The app updates itself from [GitHub Releases](https://github.com/srxnvseid/goodbyedpi-android/releases): it checks about every 12 hours, shows an **Update ready** banner and one notification per new version, verifies the download (SHA-256) and opens the Android installer. **Settings → Updates** lets you turn automatic checks off or include pre-releases; **Updates & Versions** lists every version so you can reinstall or switch back to an older one. Maintainers: see [docs/OTA_SETUP.md](docs/OTA_SETUP.md).
+
+## If a site does not open (Bypass mode and Advanced settings)
+
+First try another **Settings → Connection → Bypass mode**, then turn protection OFF and back ON:
+
+- **Standard** — same as the desktop `-9` setup (default).
+- **Fast** — no fake packet, so pages start sooner with less packet loss.
+- **Alternative** — split after 1 byte with a shorter-lived fake packet; try it when search or some sites still fail.
+- **Custom** — uses the Advanced values below.
+
+With **Custom** selected, open **Settings → Advanced**, adjust a value, then turn protection OFF and back ON:
 
 - **Fake packet TTL**: default `8`. Try `5` or `6`, or turn Fake packet off if a nearby site fails.
 - **Split position**: default `2` (used when Fake packet is off or unsupported by the kernel). Try `1`.
