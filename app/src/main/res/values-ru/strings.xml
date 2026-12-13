@@ -13,6 +13,12 @@
     <string name="subtitle_starting">Это может занять несколько секунд</string>
     <string name="subtitle_on_format">Сайты открываются без блокировок · %1$s</string>
     <string name="private_dns_warning">В настройках Android включён Частный DNS, поэтому приложение не может обойти DNS-блокировки. Переключите Частный DNS в «Откл.» или «Авто».</string>
+    <string name="notif_tap_to_open">Нажмите, чтобы открыть приложение</string>
+    <string name="notif_action_turn_off">Выключить</string>
+    <string name="pref_qs_tile">Добавить в быстрые настройки</string>
+    <string name="pref_qs_tile_summary">Включайте и выключайте защиту одним касанием из шторки</string>
+    <string name="qs_tile_manual_title">Как добавить в быстрые настройки</string>
+    <string name="qs_tile_manual_message">1. Дважды проведите вниз от верха экрана.\n2. Нажмите карандаш («Изменить»).\n3. Перетащите плитку GoodbyeDPI в активные плитки.</string>
     <string name="settings_title">Настройки</string>
     <string name="back">Назад</string>
     <string name="update_later">Позже</string>
