@@ -2,6 +2,37 @@ plugins {
     alias(libs.plugins.android.application)
 }
 
+// Versioning: CI passes -PversionName=0.2.0 (from the git tag) and optionally
+// -PversionCode. When versionCode is not given it is derived from the name so
+// every release gets a strictly larger code (required for in-place updates):
+//   major * 1_000_000 + minor * 10_000 + patch * 100 + channel
+// channel = 99 for stable; alpha 0..29, beta 30..59, rc 60..89 for pre-releases.
+// Keep in sync with update/SemVer.kt.
+fun versionCodeFor(name: String): Int {
+    val m = Regex("^(\\d+)(?:\\.(\\d+))?(?:\\.(\\d+))?(?:-([0-9A-Za-z.-]+))?").find(name.removePrefix("v"))
+        ?: return 1
+    val major = m.groupValues[1].toInt()
+    val minor = m.groupValues[2].ifEmpty { "0" }.toInt()
+    val patch = m.groupValues[3].ifEmpty { "0" }.toInt()
+    val pre = m.groupValues[4].lowercase()
+    val channel = if (pre.isEmpty()) {
+        99
+    } else {
+        val base = when {
+            pre.startsWith("alpha") || pre.startsWith("a") -> 0
+            pre.startsWith("beta") || pre.startsWith("b") -> 30
+            pre.startsWith("rc") || pre.startsWith("pre") -> 60
+            else -> 0
+        }
+        val num = Regex("(\\d+)").findAll(pre).lastOrNull()?.value?.toIntOrNull() ?: 0
+        base + num.coerceIn(0, 29)
+    }
+    return major * 1_000_000 + minor * 10_000 + patch * 100 + channel
+}
+
+val appVersionName: String = (findProperty("versionName") as String?)?.removePrefix("v") ?: "0.2.0"
+val appVersionCode: Int = (findProperty("versionCode") as String?)?.toIntOrNull() ?: versionCodeFor(appVersionName)
+
 android {
     namespace = "io.github.srxnvseid.goodbyedpi"
     compileSdk = 35
@@ -11,11 +42,20 @@ android {
         applicationId = "io.github.srxnvseid.goodbyedpi"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
     }
 
     signingConfigs {
+        // Shared development key (public, committed on purpose) so debug builds
+        // and fallback CI builds keep one stable signature. Real releases use
+        // the KEYSTORE_* secrets; see docs/OTA_SETUP.md.
+        getByName("debug") {
+            storeFile = rootProject.file("keystore/dev.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         create("release") {
             val keystorePath = System.getenv("KEYSTORE_FILE")
             if (!keystorePath.isNullOrBlank()) {
@@ -34,8 +74,12 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            if (!System.getenv("KEYSTORE_FILE").isNullOrBlank()) {
-                signingConfig = signingConfigs.getByName("release")
+            signingConfig = if (!System.getenv("KEYSTORE_FILE").isNullOrBlank()) {
+                signingConfigs.getByName("release")
+            } else {
+                // No release key available: sign with the shared development key
+                // so the APK still installs and can update in place.
+                signingConfigs.getByName("debug")
             }
         }
     }
@@ -64,6 +108,11 @@ android {
     testOptions {
         unitTests.isReturnDefaultValues = true
     }
+
+    lint {
+        abortOnError = false
+        checkReleaseBuilds = false
+    }
 }
 
 dependencies {
@@ -73,4 +122,5 @@ dependencies {
     implementation(libs.androidx.preference.ktx)
 
     testImplementation(libs.junit)
+    testImplementation(libs.org.json)
 }

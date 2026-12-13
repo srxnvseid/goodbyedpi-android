@@ -18,6 +18,15 @@ import java.net.Socket
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
+
+/** What the UI shows: OFF, STARTING (engine binding / tunnel coming up) or ON. */
+enum class VpnState {
+    OFF,
+    STARTING,
+    ON
+}
 
 enum class ServiceAction {
     START,
@@ -40,6 +49,9 @@ interface VpnBuilderLike {
     fun addRoute(address: String, prefixLength: Int)
     fun addDnsServer(address: String)
     fun addDisallowedApplication(packageName: String)
+
+    /** Let Android inherit metered/unmetered from the real network (API 29+). */
+    fun setMetered(metered: Boolean) {}
 }
 
 fun buildTunnelYaml(port: Int): String = buildString {
@@ -63,6 +75,10 @@ fun configureBuilder(b: VpnBuilderLike, ipv6: Boolean, own: String) {
         b.addDnsServer(LaptopConfig.VDNS6)
     }
     b.addDisallowedApplication(own)
+    // A VPN is "metered" by default on Android 10+, which makes Google apps,
+    // Play Store and others hold back downloads and sync. Inherit from the
+    // real network instead.
+    b.setMetered(false)
 }
 
 class DpiVpnService : VpnService() {
@@ -118,12 +134,15 @@ class DpiVpnService : VpnService() {
                 return
             }
 
+            setState(VpnState.STARTING)
+
             val settings = Settings(this)
             val port = LaptopConfig.SOCKS_PORT
-            val splitPos = settings.splitPos
-            val fakeOn = settings.fakeOn
-            val fakeTtl = settings.fakeTtl
-            val ipv6 = settings.ipv6
+            val profile = settings.profile
+            val splitPos = profile.splitPos
+            val fakeOn = profile.fakeOn
+            val fakeTtl = profile.fakeTtl
+            val ipv6 = NetworkCheck.effectiveIpv6(this, settings.ipv6)
 
             val eThread = Thread({
                 val rc = Native.engineRun(port, splitPos, fakeOn, fakeTtl, ipv6)
@@ -334,6 +353,12 @@ class DpiVpnService : VpnService() {
         override fun addDisallowedApplication(packageName: String) {
             delegate.addDisallowedApplication(packageName)
         }
+
+        override fun setMetered(metered: Boolean) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                delegate.setMetered(metered)
+            }
+        }
     }
 
     companion object {
@@ -345,10 +370,38 @@ class DpiVpnService : VpnService() {
         const val ACTION_STOP = "io.github.srxnvseid.goodbyedpi.STOP"
 
         private val running = AtomicBoolean(false)
+        private val state = AtomicReference(VpnState.OFF)
+        private val startedAt = AtomicLong(0L)
         private val listeners = CopyOnWriteArraySet<(Boolean) -> Unit>()
+        private val stateListeners = CopyOnWriteArraySet<(VpnState) -> Unit>()
 
         val isRunning: Boolean
             get() = running.get()
+
+        /** OFF / STARTING / ON. [isRunning] stays the source of truth for ON. */
+        val currentState: VpnState
+            get() = state.get()
+
+        /** Wall-clock time protection turned on, or 0 when off. */
+        val startedAtMs: Long
+            get() = startedAt.get()
+
+        fun addStateChangeListener(listener: (VpnState) -> Unit) {
+            stateListeners.add(listener)
+        }
+
+        fun removeStateChangeListener(listener: (VpnState) -> Unit) {
+            stateListeners.remove(listener)
+        }
+
+        private fun setState(value: VpnState) {
+            val previous = state.getAndSet(value)
+            if (previous != value) {
+                for (l in stateListeners) {
+                    l(value)
+                }
+            }
+        }
 
         fun addStateListener(listener: (Boolean) -> Unit) {
             listeners.add(listener)
@@ -360,6 +413,8 @@ class DpiVpnService : VpnService() {
 
         private fun setRunning(value: Boolean) {
             running.set(value)
+            startedAt.set(if (value) System.currentTimeMillis() else 0L)
+            setState(if (value) VpnState.ON else VpnState.OFF)
             for (l in listeners) {
                 l(value)
             }
