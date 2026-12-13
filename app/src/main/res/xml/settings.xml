@@ -39,6 +39,15 @@
             android:title="@string/pref_bypass_mode"
             app:iconSpaceReserved="false" />
 
+        <ListPreference
+            android:defaultValue="yandex"
+            android:dialogTitle="@string/pref_dns"
+            android:entries="@array/dns_entries"
+            android:entryValues="@array/dns_values"
+            android:key="dns_server"
+            android:title="@string/pref_dns"
+            app:iconSpaceReserved="false" />
+
         <SwitchPreferenceCompat
             android:defaultValue="false"
             android:key="autostart"
@@ -67,6 +76,27 @@
             android:key="engine_info"
             android:selectable="false"
             android:title="@string/pref_engine_info"
+            app:iconSpaceReserved="false" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="host_split"
+            android:summary="@string/pref_host_split_summary"
+            android:title="@string/pref_host_split"
+            app:iconSpaceReserved="false" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="tlsrec"
+            android:summary="@string/pref_tlsrec_summary"
+            android:title="@string/pref_tlsrec"
+            app:iconSpaceReserved="false" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="disorder"
+            android:summary="@string/pref_disorder_summary"
+            android:title="@string/pref_disorder"
             app:iconSpaceReserved="false" />
 
         <EditTextPreference

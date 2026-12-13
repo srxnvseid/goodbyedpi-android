@@ -90,6 +90,8 @@ add_library(goodbyedpi SHARED
     engine/loop.c
     engine/socks5.c
     engine/redirect.c
+    engine/tls.c
+    engine/quic.c
     engine/fake.c
     engine/desync.c
     engine/relay.c

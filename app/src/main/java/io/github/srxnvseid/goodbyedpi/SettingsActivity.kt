@@ -63,9 +63,20 @@ class SettingsActivity : AppCompatActivity() {
                 pref.setOnPreferenceChangeListener { p, newValue ->
                     p.summary = bypassSummary(newValue as String)
                     updateAdvancedEnabled(newValue)
+                    view?.post { findPreference<Preference>("engine_info")?.summary = engineSummary() }
                     true
                 }
                 updateAdvancedEnabled(pref.value)
+            }
+
+            findPreference<ListPreference>(Settings.KEY_DNS_SERVER)?.let { pref ->
+                pref.summaryProvider = Preference.SummaryProvider<ListPreference> { p ->
+                    getString(R.string.pref_dns_summary_format, p.entry ?: "", DnsServer.byId(p.value).label)
+                }
+                pref.setOnPreferenceChangeListener { _, _ ->
+                    view?.post { findPreference<Preference>("engine_info")?.summary = engineSummary() }
+                    true
+                }
             }
 
             findPreference<Preference>("updates_open")?.setOnPreferenceClickListener {
@@ -146,6 +157,7 @@ class SettingsActivity : AppCompatActivity() {
             when (mode) {
                 BypassProfile.FAST -> R.string.bypass_fast_desc
                 BypassProfile.ALTERNATIVE -> R.string.bypass_alternative_desc
+                BypassProfile.CLASSIC -> R.string.bypass_classic_desc
                 BypassProfile.CUSTOM -> R.string.bypass_custom_desc
                 else -> R.string.bypass_standard_desc
             }
@@ -153,21 +165,31 @@ class SettingsActivity : AppCompatActivity() {
 
         private fun updateAdvancedEnabled(mode: String?) {
             val custom = mode == BypassProfile.CUSTOM
-            for (key in listOf(Settings.KEY_SPLIT_POS, Settings.KEY_FAKE_ON, Settings.KEY_FAKE_TTL)) {
+            for (key in listOf(
+                Settings.KEY_SPLIT_POS, Settings.KEY_FAKE_ON, Settings.KEY_FAKE_TTL,
+                Settings.KEY_DISORDER, Settings.KEY_TLSREC, Settings.KEY_HOST_SPLIT
+            )) {
                 findPreference<Preference>(key)?.isEnabled = custom
             }
         }
 
         private fun engineSummary(): String {
-            val p = Settings(requireContext()).profile
-            val fake = if (p.fakeOn) getString(R.string.engine_fake_ttl_format, p.fakeTtl)
-            else getString(R.string.engine_fake_off)
-            return getString(
-                R.string.engine_info_format,
-                p.splitPos,
-                fake,
-                "${LaptopConfig.DNS4}:${LaptopConfig.DNS_PORT}"
+            val settings = Settings(requireContext())
+            val p = settings.profile
+            val parts = ArrayList<String>()
+            parts.add(
+                if (p.hostSplit) getString(R.string.engine_host_split)
+                else getString(R.string.engine_split_format, p.splitPos)
             )
+            if (p.tlsrec) parts.add(getString(R.string.engine_tlsrec))
+            if (p.disorder) parts.add(getString(R.string.engine_disorder))
+            parts.add(
+                if (p.fakeOn) getString(R.string.engine_fake_ttl_format, p.fakeTtl)
+                else getString(R.string.engine_fake_off)
+            )
+            parts.add("DNS " + settings.dnsServer.label)
+            parts.add(getString(R.string.engine_quic))
+            return parts.joinToString(" · ")
         }
 
         private fun linkPref(key: String, url: String) {

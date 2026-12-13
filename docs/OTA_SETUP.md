@@ -1,5 +1,9 @@
 # OTA updates — operator setup
 
+> **Order matters:** add the signing secrets (steps 1–2) **before** pushing your
+> first release tag. Then every release is signed with your key and updates
+> install in place from the very first version.
+
 The app updates itself from **GitHub Releases** of
 `srxnvseid/goodbyedpi-android`. Publishing a release is: tag → push → CI builds,
 signs, checksums and publishes → phones see it within ~12 hours (or at once

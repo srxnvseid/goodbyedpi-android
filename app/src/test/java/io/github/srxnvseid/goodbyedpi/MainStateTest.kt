@@ -67,6 +67,10 @@ class MainStateTest {
         assertEquals(BypassProfile.CUSTOM, settings.bypassMode)
         assertEquals(3, settings.profile.splitPos)
 
+        prefs.map["tlsrec"] = false
+        assertFalse(settings.profile.tlsrec)
+        assertEquals("9.9.9.9", Settings(prefs.also { it.map["dns_server"] = "quad9" }).dnsServer.ipv4)
+
         prefs.map["bypass_mode"] = BypassProfile.FAST
         assertEquals(BypassProfile.FAST, settings.bypassMode)
         assertFalse(settings.profile.fakeOn)
