@@ -9,13 +9,13 @@ import io.github.srxnvseid.goodbyedpi.update.UpdateScheduler
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
-        val action = intent?.action
-        if (action == Intent.ACTION_MY_PACKAGE_REPLACED) {
+        val received = intent?.action
+        if (received == Intent.ACTION_MY_PACKAGE_REPLACED) {
             // App was just updated: make sure the faster update checks are scheduled.
             UpdateScheduler.sync(context)
             return
         }
-        if (action != Intent.ACTION_BOOT_COMPLETED) {
+        if (received != Intent.ACTION_BOOT_COMPLETED) {
             return
         }
         UpdateScheduler.sync(context)
