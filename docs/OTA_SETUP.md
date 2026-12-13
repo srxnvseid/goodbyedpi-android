@@ -26,10 +26,12 @@ keytool -genkeypair -v `
 
 ```powershell
 gh auth status   # must be logged in with access to the repo
+Test-Path .\goodbyedpi-release.jks   # must print True (create it in step 1 first)
 
 # Use the full path: .NET does not follow PowerShell's current directory.
 $jks = (Resolve-Path .\goodbyedpi-release.jks).Path
 $b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes($jks))
+$b64.Length      # several thousand; 0 means the file was not read
 
 # PowerShell has no "<" redirection: pipe the value or use -b.
 $b64 | gh secret set KEYSTORE_BASE64 -R srxnvseid/goodbyedpi-android
