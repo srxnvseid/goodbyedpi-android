@@ -94,6 +94,8 @@ add_library(goodbyedpi SHARED
     engine/quic.c
     engine/fake.c
     engine/desync.c
+    engine/guard.c
+    engine/dnsfb.c
     engine/relay.c
 )
 target_include_directories(goodbyedpi PRIVATE

@@ -7,6 +7,11 @@ import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
+import android.net.LinkProperties
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
@@ -93,6 +98,7 @@ class DpiVpnService : VpnService() {
     private var tunInterface: ParcelFileDescriptor? = null
     private var engineThread: Thread? = null
     private var tunnelThread: Thread? = null
+    private var netCallback: ConnectivityManager.NetworkCallback? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         return when (resolveServiceAction(intent?.action)) {
@@ -169,6 +175,10 @@ class DpiVpnService : VpnService() {
                 return
             }
 
+            // DNS failover targets: the real network's resolvers (read before the
+            // tunnel exists, so they are not our own virtual resolver).
+            pushSystemDns()
+
             val builder = Builder()
             configureBuilder(RealVpnBuilder(builder), ipv6 = ipv6, own = packageName)
             val tun = builder.establish()
@@ -205,7 +215,87 @@ class DpiVpnService : VpnService() {
             setRunning(true)
             showOnNotification()
             requestTileUpdate()
+            watchNetworks()
+            startSelfTest(port, dns, profile.fakeOn)
         }
+    }
+
+    private fun pushSystemDns() {
+        val list = NetworkHealth.systemDnsList(this)
+        Log.i(TAG, "system DNS fallbacks: [$list]")
+        try {
+            Native.setSystemDns(list)
+        } catch (e: Throwable) {
+            Log.w(TAG, "setSystemDns failed", e)
+        }
+    }
+
+    /** Keep the DNS fallback list current when Wi-Fi / mobile data change. */
+    private fun watchNetworks() {
+        val cm = getSystemService(ConnectivityManager::class.java) ?: return
+        val cb = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                if (running.get()) pushSystemDns()
+            }
+
+            override fun onLinkPropertiesChanged(network: Network, lp: LinkProperties) {
+                if (running.get()) pushSystemDns()
+            }
+        }
+        try {
+            // The default request excludes VPNs (NOT_VPN), so this sees real networks only.
+            val req = NetworkRequest.Builder()
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .build()
+            cm.registerNetworkCallback(req, cb)
+            netCallback = cb
+        } catch (e: Exception) {
+            Log.w(TAG, "cannot watch networks", e)
+        }
+    }
+
+    private fun unwatchNetworks() {
+        val cb = netCallback ?: return
+        netCallback = null
+        try {
+            getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(cb)
+        } catch (_: Exception) {
+        }
+    }
+
+    /**
+     * Background checks right after start, so problems are fixed before the
+     * user opens a page:
+     *  1. Does the upstream DNS answer on this network? If not, the engine
+     *     sends every lookup to the fallback resolvers at once.
+     *  2. A few TLS handshakes through the engine. If the decoy breaks them
+     *     (older kernels / some phones), the engine's guard switches it off.
+     */
+    private fun startSelfTest(port: Int, dns: DnsServer, fakeOn: Boolean) {
+        Thread({
+            try {
+                if (!NetworkHealth.dnsReachable(dns.ipv4, dns.port)) {
+                    Log.w(TAG, "upstream DNS ${dns.label} did not answer; using fallbacks")
+                    if (running.get()) Native.dnsPrimaryUnreachable()
+                }
+                if (fakeOn) {
+                    for (host in SELF_TEST_HOSTS) {
+                        if (!running.get() || stopping.get()) break
+                        if (FakeState.fromCode(Native.fakeState()) != FakeState.ACTIVE) break
+                        val ok = NetworkHealth.tlsThroughEngine(port, host)
+                        Log.i(TAG, "self-test $host: ${if (ok) "ok" else "failed"}")
+                    }
+                }
+                if (running.get()) {
+                    val fs = FakeState.fromCode(Native.fakeState())
+                    Log.i(TAG, "decoy state after self-test: $fs")
+                    fakeStateValue.set(fs)
+                    showOnNotification()
+                }
+            } catch (e: Throwable) {
+                Log.w(TAG, "self-test error", e)
+            }
+        }, "gdpi-selftest").apply { isDaemon = true }.start()
     }
 
     private fun onNativeThreadExited() {
@@ -230,6 +320,8 @@ class DpiVpnService : VpnService() {
     }
 
     private fun cleanupLocked() {
+        unwatchNetworks()
+        fakeStateValue.set(FakeState.ACTIVE)
         // Stop in reverse order: tunnel -> tun fd -> engine
         tunnelThread?.let { t ->
             if (tunnelActive.get()) {
@@ -305,9 +397,12 @@ class DpiVpnService : VpnService() {
             Intent(this, DpiVpnService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
+        val compat = on && fakeStateValue.get().isCompatibilityMode
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(getString(if (on) R.string.status_on else R.string.status_starting))
-            .setContentText(getString(R.string.notif_tap_to_open))
+            .setContentText(
+                getString(if (compat) R.string.notif_compat_mode else R.string.notif_tap_to_open)
+            )
             .setSmallIcon(R.drawable.ic_shield)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -405,6 +500,12 @@ class DpiVpnService : VpnService() {
         private val running = AtomicBoolean(false)
         private val state = AtomicReference(VpnState.OFF)
         private val startedAt = AtomicLong(0L)
+        private val fakeStateValue = AtomicReference(FakeState.ACTIVE)
+        private val SELF_TEST_HOSTS = listOf("www.google.com", "www.cloudflare.com", "www.wikipedia.org")
+
+        /** Decoy state of the running session (compatibility mode when switched off). */
+        val fakeState: FakeState
+            get() = fakeStateValue.get()
         private val listeners = CopyOnWriteArraySet<(Boolean) -> Unit>()
         private val stateListeners = CopyOnWriteArraySet<(VpnState) -> Unit>()
 

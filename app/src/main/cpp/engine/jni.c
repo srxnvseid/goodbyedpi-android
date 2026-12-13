@@ -3,6 +3,8 @@
 #include <string.h>
 
 #include "config.h"
+#include "dnsfb.h"
+#include "guard.h"
 #include "hev-main.h"
 #include "loop.h"
 
@@ -72,4 +74,40 @@ Java_io_github_srxnvseid_goodbyedpi_Native_tunnelStop(JNIEnv *env, jobject thiz)
     (void)env;
     (void)thiz;
     hev_socks5_tunnel_quit();
+}
+
+JNIEXPORT void JNICALL
+Java_io_github_srxnvseid_goodbyedpi_Native_setSystemDns(JNIEnv *env, jobject thiz,
+                                                        jstring list) {
+    (void)thiz;
+    if (!list) {
+        dnsfb_set_system(NULL);
+        return;
+    }
+    const char *s = (*env)->GetStringUTFChars(env, list, NULL);
+    if (s) {
+        dnsfb_set_system(s);
+        (*env)->ReleaseStringUTFChars(env, list, s);
+    }
+}
+
+JNIEXPORT void JNICALL
+Java_io_github_srxnvseid_goodbyedpi_Native_dnsPrimaryUnreachable(JNIEnv *env, jobject thiz) {
+    (void)env;
+    (void)thiz;
+    dnsfb_hint_primary_dead();
+}
+
+JNIEXPORT jint JNICALL
+Java_io_github_srxnvseid_goodbyedpi_Native_fakeState(JNIEnv *env, jobject thiz) {
+    (void)env;
+    (void)thiz;
+    return (jint)guard_state();
+}
+
+JNIEXPORT jboolean JNICALL
+Java_io_github_srxnvseid_goodbyedpi_Native_dnsFallbackActive(JNIEnv *env, jobject thiz) {
+    (void)env;
+    (void)thiz;
+    return dnsfb_primary_suspect() ? JNI_TRUE : JNI_FALSE;
 }

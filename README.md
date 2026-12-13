@@ -18,7 +18,7 @@ By **[@srxnvseid](https://github.com/srxnvseid)** (Said Sarukhanov · [GitHub](h
 
 ## Install
 
-1. Download **`GoodbyeDPI-v0.1.0-universal.apk`** from [Releases](https://github.com/srxnvseid/goodbyedpi-android/releases) (works on any Android 7.0+ phone; or pick `arm64-v8a` for a smaller file).
+1. Download **`GoodbyeDPI-v0.3.0-universal.apk`** from [Releases](https://github.com/srxnvseid/goodbyedpi-android/releases) (works on any Android 7.0+ phone; or pick `arm64-v8a` for a smaller file).
 2. Open the APK and install it (allow installing from unknown sources if prompted).
 
 ## How to use
@@ -40,6 +40,15 @@ If Android's **Private DNS** is set to a custom hostname, Android bypasses the a
 ## Updates
 
 The app updates itself from [GitHub Releases](https://github.com/srxnvseid/goodbyedpi-android/releases): it checks about every 12 hours, shows an **Update ready** banner and one notification per new version, verifies the download (SHA-256) and opens the Android installer. **Settings → Updates** lets you turn automatic checks off or include pre-releases; **Updates & Versions** lists every version so you can reinstall or switch back to an older one. Maintainers: see [docs/OTA_SETUP.md](docs/OTA_SETUP.md).
+
+## Older phones and "no internet" with protection on
+
+Since v0.3.0 the app fixes the two causes of "protection is on but nothing opens" by itself:
+
+- **Compatibility mode.** The decoy packet relies on a kernel feature that older or some vendor kernels (Android 9/10 era, some MediaTek and Xiaomi builds) do not provide; there the decoy reached the server instead of the real handshake and every HTTPS site failed. The app now switches the decoy off on those kernels, and on any phone where handshakes keep failing with it. The status line then shows **compatibility mode**; split, disorder and handshake split keep unblocking sites.
+- **DNS failover.** If the chosen DNS server does not answer on your network, lookups go to Cloudflare / Google DNS and your network's own DNS within a second, so names keep resolving.
+
+If pages still don't open, pick **Alternative** or **Fast** below and turn protection OFF and ON.
 
 ## If a site does not open (Bypass mode and Advanced settings)
 

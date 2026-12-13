@@ -58,3 +58,19 @@ add_executable(test_quic
 )
 target_include_directories(test_quic PRIVATE ${ENGINE_DIR})
 add_test(NAME test_quic COMMAND test_quic)
+
+add_executable(test_guard
+    test_guard.c
+    ${ENGINE_DIR}/guard.c
+)
+target_include_directories(test_guard PRIVATE ${ENGINE_DIR})
+add_test(NAME test_guard COMMAND test_guard)
+
+add_executable(test_dnsfb
+    test_dnsfb.c
+    ${ENGINE_DIR}/dnsfb.c
+)
+target_include_directories(test_dnsfb PRIVATE ${ENGINE_DIR})
+find_package(Threads REQUIRED)
+target_link_libraries(test_dnsfb PRIVATE Threads::Threads)
+add_test(NAME test_dnsfb COMMAND test_dnsfb)

@@ -18,7 +18,7 @@ Müəllif: **[@srxnvseid](https://github.com/srxnvseid)** (Said Sarukhanov · [G
 
 ## Quraşdırma
 
-1. [Releases](https://github.com/srxnvseid/goodbyedpi-android/releases) bölməsindən **`GoodbyeDPI-v0.1.0-universal.apk`** faylını yükləyin (bütün telefonlarda işləyir; daha kiçik fayl üçün `arm64-v8a` seçə bilərsiniz).
+1. [Releases](https://github.com/srxnvseid/goodbyedpi-android/releases) bölməsindən **`GoodbyeDPI-v0.3.0-universal.apk`** faylını yükləyin (bütün telefonlarda işləyir; daha kiçik fayl üçün `arm64-v8a` seçə bilərsiniz).
 2. Faylı açıb quraşdırın (lazım gələrsə naməlum mənbələrdən quraşdırmaya icazə verin).
 
 ## İstifadə qaydası
@@ -36,6 +36,15 @@ Android ayarlarında **Şəxsi DNS** konkret ünvana qoşuludursa, sistem tətbi
 
 - Tətbiqin **Ayarlar** bölməsində **Telefon açılanda işə sal** seçimini aktiv edin (VPN icazəsi bir dəfə verildikdən sonra işləyir).
 - Sistem tətbiqi heç vaxt dayandırmasın deyə **Ayarlar → Həmişə açıq VPN** bölməsinə toxunun və Android VPN ayarlarında GoodbyeDPI üçün **Həmişə açıq VPN** seçimini açın.
+
+## Köhnə telefonlar: qoruma açıqdır, amma internet yoxdur
+
+v0.3.0-dan tətbiq bu problemi özü həll edir:
+
+- **Uyğunluq rejimi.** Saxta paket köhnə və bəzi istehsalçı nüvələrində (məs. bəzi MediaTek / Xiaomi telefonları) düzgün işləmirdi və bütün HTTPS saytları açılmırdı. Belə telefonlarda tətbiq saxta paketi avtomatik söndürür; status sətrində **uyğunluq rejimi** görünür.
+- **DNS ehtiyatı.** Seçilmiş DNS serveri şəbəkənizdə cavab vermirsə, sorğular bir saniyə ərzində Cloudflare / Google DNS-ə və şəbəkənin öz DNS-inə göndərilir.
+
+Yenə açılmırsa, **Ayarlar → Bağlantı → Keçid rejimi** bölməsində **Alternativ** və ya **Sürətli** seçin.
 
 ## Sayt açılmırsa (Əlavə ayarlar)
 

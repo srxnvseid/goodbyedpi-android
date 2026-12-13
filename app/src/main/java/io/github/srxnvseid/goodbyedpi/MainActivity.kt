@@ -362,7 +362,12 @@ class MainActivity : AppCompatActivity() {
             VpnState.ON -> {
                 val since = DpiVpnService.startedAtMs
                 val elapsed = if (since > 0) System.currentTimeMillis() - since else 0L
-                getString(R.string.subtitle_on_format, formatUptime(elapsed))
+                val fmt = if (DpiVpnService.fakeState.isCompatibilityMode) {
+                    R.string.subtitle_on_compat_format
+                } else {
+                    R.string.subtitle_on_format
+                }
+                getString(fmt, formatUptime(elapsed))
             }
             VpnState.STARTING -> getString(R.string.subtitle_starting)
             VpnState.OFF -> getString(R.string.subtitle_off)

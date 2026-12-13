@@ -12,8 +12,10 @@
     <string name="subtitle_off">Tap to open blocked sites on this network</string>
     <string name="subtitle_starting">This can take a few seconds</string>
     <string name="subtitle_on_format">Sites open without blocks · %1$s</string>
+    <string name="subtitle_on_compat_format">Sites open without blocks · compatibility mode · %1$s</string>
     <string name="private_dns_warning">Private DNS is on in Android settings, so the app cannot get around DNS blocks. Set Private DNS to Off or Automatic.</string>
     <string name="notif_tap_to_open">Tap to open the app</string>
+    <string name="notif_compat_mode">Compatibility mode: decoy packet is off for this phone</string>
     <string name="notif_action_turn_off">Turn off</string>
     <string name="pref_qs_tile">Add to Quick Settings</string>
     <string name="pref_qs_tile_summary">Turn protection on or off with one tap from the pull-down panel</string>

@@ -226,6 +226,7 @@ struct linux_send_ctx {
     int family;
     enum kind kind;
     int orig_ttl;
+    bool fake_committed;
 };
 
 static size_t linux_send_fake(void *raw_ctx, size_t off, size_t len, uint8_t fake_ttl,
@@ -301,6 +302,7 @@ static size_t linux_send_fake(void *raw_ctx, size_t off, size_t len, uint8_t fak
     close(pfd[1]);
     munmap(page, map_len);
 
+    c->fake_committed = true;
     return (size_t)sp;
 }
 
@@ -321,7 +323,11 @@ static ssize_t linux_send_plain(void *raw_ctx, size_t off, size_t len, const uin
     return send_chunk(c->fd, buf + off, len);
 }
 
-int desync_send(int fd, int family, const uint8_t *buf, size_t len, const struct step *plan, int n) {
+int desync_send(int fd, int family, const uint8_t *buf, size_t len, const struct step *plan, int n,
+                bool *fake_used) {
+    if (fake_used) {
+        *fake_used = false;
+    }
     if (fd < 0 || !buf || !plan || n <= 0) {
         return -1;
     }
@@ -333,19 +339,28 @@ int desync_send(int fd, int family, const uint8_t *buf, size_t len, const struct
         .fd = fd,
         .family = family,
         .kind = classify(buf, len),
-        .orig_ttl = get_ttl(fd, family)
+        .orig_ttl = get_ttl(fd, family),
+        .fake_committed = false
     };
     struct desync_ops ops = {
         .send_fake = linux_send_fake,
         .send_lowttl = linux_send_lowttl,
         .send_plain = linux_send_plain
     };
-    return desync_exec(buf, len, plan, n, &ops, &ctx);
+    int rc = desync_exec(buf, len, plan, n, &ops, &ctx);
+    if (fake_used) {
+        *fake_used = ctx.fake_committed;
+    }
+    return rc;
 }
 
 #else
 
-int desync_send(int fd, int family, const uint8_t *buf, size_t len, const struct step *plan, int n) {
+int desync_send(int fd, int family, const uint8_t *buf, size_t len, const struct step *plan, int n,
+                bool *fake_used) {
+    if (fake_used) {
+        *fake_used = false;
+    }
     (void)fd;
     (void)family;
     (void)buf;
