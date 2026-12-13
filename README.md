@@ -37,9 +37,23 @@ If Android's **Private DNS** is set to a custom hostname, Android bypasses the a
 - Turn on **Start when the phone turns on** in the app's **Settings** (works after VPN permission has been granted once).
 - If you want Android to never stop the app, tap **Settings → Always-on VPN** and turn on Always-on VPN for GoodbyeDPI in Android's VPN settings.
 
-## If a site does not open (Advanced settings)
+## Updates
 
-Open **Settings → Advanced**, adjust a value, then turn protection OFF and back ON:
+The app updates itself from [GitHub Releases](https://github.com/srxnvseid/goodbyedpi-android/releases): it checks about every 12 hours, shows an **Update ready** banner and one notification per new version, verifies the download (SHA-256) and opens the Android installer. **Settings → Updates** lets you turn automatic checks off or include pre-releases; **Updates & Versions** lists every version so you can reinstall or switch back to an older one. Maintainers: see [docs/OTA_SETUP.md](docs/OTA_SETUP.md).
+
+## If a site does not open (Bypass mode and Advanced settings)
+
+First try another **Settings → Connection → Bypass mode**, then turn protection OFF and back ON:
+
+- **Standard** (default) — cuts the first packet inside the site name, splits the encrypted handshake into two records inside the site name, sends the first part out of order, plus the decoy packet from desktop `-9`.
+- **Fast** — the two site-name splits only; nothing waits for a resend, so pages start sooner with the least packet loss.
+- **Alternative** — Standard without the decoy; try it when the Google app, video or some sites still fail.
+- **Classic** — exactly what v0.1 did (desktop `-9`).
+- **Custom** — uses the Advanced switches and values below.
+
+If some sites cannot be found at all, change **Settings → Connection → DNS server** (Yandex `:1253`, Quad9 `:9953`, OpenDNS `:5353`). QUIC (UDP 443) is refused instantly so browsers and apps switch to normal HTTPS, which the app can unblock.
+
+With **Custom** selected, open **Settings → Advanced**, adjust a value, then turn protection OFF and back ON:
 
 - **Fake packet TTL**: default `8`. Try `5` or `6`, or turn Fake packet off if a nearby site fails.
 - **Split position**: default `2` (used when Fake packet is off or unsupported by the kernel). Try `1`.

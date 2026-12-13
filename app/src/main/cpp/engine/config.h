@@ -19,11 +19,24 @@
 #define GDPI_VDNS6        "fd00::53"
 #define GDPI_VDNS_PORT    53
 
+#define GDPI_DNS_ADDR_MAX 64
+
 struct engine_cfg {
     int split_pos;
     bool fake_on;
     int fake_ttl;
     bool ipv6;
+    /* Send the first part with a short TTL so it arrives after the rest. */
+    bool disorder;
+    /* Split the TLS ClientHello into two TLS records inside the hostname. */
+    bool tlsrec;
+    /* Split TCP inside the hostname (TLS SNI / HTTP Host) instead of split_pos. */
+    bool host_split;
+    /* Upstream DNS for the virtual resolver; empty string = built-in default. */
+    char dns4[GDPI_DNS_ADDR_MAX];
+    int dns4_port;
+    char dns6[GDPI_DNS_ADDR_MAX];
+    int dns6_port;
 };
 
 #endif /* GDPI_CONFIG_H */

@@ -1,9 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="screen_bg">#0B111C</color>
+    <!-- Surfaces (see DESIGN.md) -->
+    <color name="surface_base">#090E17</color>
+    <color name="surface_base_top">#0C1320</color>
+    <color name="surface_1">#111827</color>
+    <color name="surface_2">#172033</color>
+    <color name="border_subtle">#1F2B3F</color>
+    <color name="border_active">#2A3B55</color>
+
+    <!-- Text -->
     <color name="text_primary">#F1F5F9</color>
-    <color name="text_secondary">#94A3B8</color>
-    <color name="text_muted">#475569</color>
+    <color name="text_secondary">#9FB0C7</color>
+    <color name="text_muted">#7C8EA6</color>
+
+    <!-- Accent: active protection, primary actions, "update ready" only -->
     <color name="accent">#34D399</color>
+    <color name="accent_surface">#142F28</color>
+    <color name="accent_border">#235C4B</color>
+    <color name="accent_on">#04221A</color>
+
+    <!-- Status -->
+    <color name="warning">#FBBF24</color>
+    <color name="warning_surface">#261E10</color>
+    <color name="warning_border">#543E17</color>
     <color name="warning_text">#FDE68A</color>
+    <color name="danger">#F87171</color>
+    <color name="danger_surface">#2A1418</color>
+
+    <color name="ripple_light">#1FFFFFFF</color>
+
+    <!-- Legacy alias kept for older layouts -->
+    <color name="screen_bg">#090E17</color>
 </resources>

@@ -23,6 +23,43 @@ class Settings(private val prefs: SharedPreferences) {
     val fakeTtl: Int
         get() = readIntPref(KEY_FAKE_TTL, LaptopConfig.FAKE_TTL, 1..64)
 
+    val autoUpdateCheck: Boolean
+        get() = prefs.getBoolean(KEY_AUTO_UPDATE_CHECK, true)
+
+    val disorder: Boolean
+        get() = prefs.getBoolean(KEY_DISORDER, LaptopConfig.DISORDER)
+
+    val tlsrec: Boolean
+        get() = prefs.getBoolean(KEY_TLSREC, true)
+
+    val hostSplit: Boolean
+        get() = prefs.getBoolean(KEY_HOST_SPLIT, true)
+
+    val dnsServer: DnsServer
+        get() = DnsServer.byId(prefs.getString(KEY_DNS_SERVER, null))
+
+    val includePrereleases: Boolean
+        get() = prefs.getBoolean(KEY_INCLUDE_PRERELEASES, false)
+
+    /**
+     * The selected bypass preset. People who changed the advanced values before
+     * presets existed keep their values (they are treated as "custom").
+     */
+    val bypassMode: String
+        get() {
+            val stored = prefs.getString(KEY_BYPASS_MODE, null)
+            if (stored != null && stored in BypassProfile.MODES) {
+                return stored
+            }
+            val customized = splitPos != LaptopConfig.SPLIT_POS ||
+                fakeOn != LaptopConfig.FAKE ||
+                fakeTtl != LaptopConfig.FAKE_TTL
+            return if (customized) BypassProfile.CUSTOM else BypassProfile.STANDARD
+        }
+
+    val profile: BypassProfile
+        get() = BypassProfile.resolve(bypassMode, splitPos, fakeOn, fakeTtl, disorder, tlsrec, hostSplit)
+
     private fun readIntPref(key: String, default: Int, validRange: IntRange): Int {
         val raw = prefs.all[key]
         val parsed = when (raw) {
@@ -39,5 +76,12 @@ class Settings(private val prefs: SharedPreferences) {
         const val KEY_SPLIT_POS = "split_pos"
         const val KEY_FAKE_ON = "fake_on"
         const val KEY_FAKE_TTL = "fake_ttl"
+        const val KEY_BYPASS_MODE = "bypass_mode"
+        const val KEY_DISORDER = "disorder"
+        const val KEY_TLSREC = "tlsrec"
+        const val KEY_HOST_SPLIT = "host_split"
+        const val KEY_DNS_SERVER = "dns_server"
+        const val KEY_AUTO_UPDATE_CHECK = "auto_update_check"
+        const val KEY_INCLUDE_PRERELEASES = "include_prereleases"
     }
 }

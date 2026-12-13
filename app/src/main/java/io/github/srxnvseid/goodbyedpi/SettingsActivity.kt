@@ -4,17 +4,28 @@ import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings as AndroidSettings
 import android.text.InputType
+import android.view.LayoutInflater
+import android.view.ViewGroup
 import androidx.appcompat.app.AppCompatActivity
 import androidx.preference.EditTextPreference
+import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
+import androidx.preference.SwitchPreferenceCompat
+import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.appbar.MaterialToolbar
+import io.github.srxnvseid.goodbyedpi.update.UpdateChecker
+import io.github.srxnvseid.goodbyedpi.update.UpdatePolicy
+import io.github.srxnvseid.goodbyedpi.update.UpdatePrefs
+import io.github.srxnvseid.goodbyedpi.update.UpdateScheduler
+import java.lang.ref.WeakReference
 
 class SettingsActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
+        applyEdgeToEdge(findViewById(R.id.settingsRoot), findViewById(R.id.settingsContainer))
 
         val toolbar = findViewById<MaterialToolbar>(R.id.settingsToolbar)
         toolbar.title = getString(R.string.settings_title)
@@ -29,8 +40,10 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     class SettingsFragment : PreferenceFragmentCompat() {
+
         override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
             setPreferencesFromResource(R.xml.settings, rootKey)
+            val ctx = requireContext()
 
             findPreference<Preference>("always_on_vpn")?.setOnPreferenceClickListener {
                 try {
@@ -43,14 +56,140 @@ class SettingsActivity : AppCompatActivity() {
             configureNumericPref(Settings.KEY_SPLIT_POS)
             configureNumericPref(Settings.KEY_FAKE_TTL)
 
+            // Bypass preset: show the plain-language description as the summary.
+            findPreference<ListPreference>(Settings.KEY_BYPASS_MODE)?.let { pref ->
+                pref.value = Settings(ctx).bypassMode
+                pref.summary = bypassSummary(pref.value)
+                pref.setOnPreferenceChangeListener { p, newValue ->
+                    p.summary = bypassSummary(newValue as String)
+                    updateAdvancedEnabled(newValue)
+                    view?.post { findPreference<Preference>("engine_info")?.summary = engineSummary() }
+                    true
+                }
+                updateAdvancedEnabled(pref.value)
+            }
+
+            findPreference<ListPreference>(Settings.KEY_DNS_SERVER)?.let { pref ->
+                pref.summaryProvider = Preference.SummaryProvider<ListPreference> { p ->
+                    getString(R.string.pref_dns_summary_format, p.entry ?: "", DnsServer.byId(p.value).label)
+                }
+                pref.setOnPreferenceChangeListener { _, _ ->
+                    view?.post { findPreference<Preference>("engine_info")?.summary = engineSummary() }
+                    true
+                }
+            }
+
+            findPreference<Preference>("updates_open")?.setOnPreferenceClickListener {
+                startActivity(Intent(ctx, UpdatesActivity::class.java))
+                true
+            }
+            findPreference<SwitchPreferenceCompat>(Settings.KEY_AUTO_UPDATE_CHECK)
+                ?.setOnPreferenceChangeListener { _, newValue ->
+                    if (newValue == true) UpdateScheduler.schedule(ctx) else UpdateScheduler.cancel(ctx)
+                    true
+                }
+            findPreference<SwitchPreferenceCompat>(Settings.KEY_INCLUDE_PRERELEASES)
+                ?.setOnPreferenceChangeListener { _, _ ->
+                    // Re-evaluate the "latest" release with the new channel on the next tick.
+                    val app = ctx.applicationContext
+                    val ref = WeakReference(this)
+                    UpdatePrefs(app).lastCheckMs = 0L
+                    view?.post {
+                        UpdateChecker.checkInBackgroundIfDue(app) {
+                            ref.get()?.activity?.runOnUiThread { ref.get()?.renderUpdateRow() }
+                        }
+                    }
+                    true
+                }
+
             linkPref("about_developer", Links.GITHUB)
             linkPref("about_github", Links.GITHUB)
             linkPref("about_linkedin", Links.LINKEDIN)
             linkPref("about_source", Links.REPO)
             linkPref("about_credits", Links.CREDITS)
 
-            findPreference<Preference>("about_version")?.summary =
-                appVersionName(requireContext())
+            findPreference<Preference>("about_version")?.apply {
+                summary = getString(R.string.version_tag_format, appVersionName(ctx))
+                setOnPreferenceClickListener {
+                    startActivity(Intent(ctx, UpdatesActivity::class.java))
+                    true
+                }
+            }
+            findPreference<Preference>("engine_info")?.summary = engineSummary()
+        }
+
+        override fun onCreateRecyclerView(
+            inflater: LayoutInflater,
+            parent: ViewGroup,
+            savedInstanceState: Bundle?
+        ): RecyclerView {
+            val rv = super.onCreateRecyclerView(inflater, parent, savedInstanceState)
+            rv.addItemDecoration(PreferenceCardDecoration(requireContext()))
+            rv.clipToPadding = false
+            return rv
+        }
+
+        override fun onViewCreated(view: android.view.View, savedInstanceState: Bundle?) {
+            super.onViewCreated(view, savedInstanceState)
+            setDivider(null)
+        }
+
+        override fun onResume() {
+            super.onResume()
+            renderUpdateRow()
+            findPreference<Preference>("engine_info")?.summary = engineSummary()
+        }
+
+        fun renderUpdateRow() {
+            val ctx = context ?: return
+            val current = appVersionName(ctx)
+            val latest = UpdatePrefs(ctx).latestAvailableTag
+            val status = if (UpdatePolicy.hasUpdate(latest, current)) {
+                getString(R.string.update_available_format, latest)
+            } else {
+                getString(R.string.status_up_to_date)
+            }
+            findPreference<Preference>("updates_open")?.summary =
+                getString(R.string.version_tag_format, current) + " · " + status
+        }
+
+        private fun bypassSummary(mode: String?): String = getString(
+            when (mode) {
+                BypassProfile.FAST -> R.string.bypass_fast_desc
+                BypassProfile.ALTERNATIVE -> R.string.bypass_alternative_desc
+                BypassProfile.CLASSIC -> R.string.bypass_classic_desc
+                BypassProfile.CUSTOM -> R.string.bypass_custom_desc
+                else -> R.string.bypass_standard_desc
+            }
+        )
+
+        private fun updateAdvancedEnabled(mode: String?) {
+            val custom = mode == BypassProfile.CUSTOM
+            for (key in listOf(
+                Settings.KEY_SPLIT_POS, Settings.KEY_FAKE_ON, Settings.KEY_FAKE_TTL,
+                Settings.KEY_DISORDER, Settings.KEY_TLSREC, Settings.KEY_HOST_SPLIT
+            )) {
+                findPreference<Preference>(key)?.isEnabled = custom
+            }
+        }
+
+        private fun engineSummary(): String {
+            val settings = Settings(requireContext())
+            val p = settings.profile
+            val parts = ArrayList<String>()
+            parts.add(
+                if (p.hostSplit) getString(R.string.engine_host_split)
+                else getString(R.string.engine_split_format, p.splitPos)
+            )
+            if (p.tlsrec) parts.add(getString(R.string.engine_tlsrec))
+            if (p.disorder) parts.add(getString(R.string.engine_disorder))
+            parts.add(
+                if (p.fakeOn) getString(R.string.engine_fake_ttl_format, p.fakeTtl)
+                else getString(R.string.engine_fake_off)
+            )
+            parts.add("DNS " + settings.dnsServer.label)
+            parts.add(getString(R.string.engine_quic))
+            return parts.joinToString(" · ")
         }
 
         private fun linkPref(key: String, url: String) {
