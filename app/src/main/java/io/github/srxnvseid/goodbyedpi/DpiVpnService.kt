@@ -135,6 +135,7 @@ class DpiVpnService : VpnService() {
             }
 
             setState(VpnState.STARTING)
+            requestTileUpdate()
 
             val settings = Settings(this)
             val port = LaptopConfig.SOCKS_PORT
@@ -202,6 +203,7 @@ class DpiVpnService : VpnService() {
             tThread.start()
 
             setRunning(true)
+            showOnNotification()
             requestTileUpdate()
         }
     }
@@ -290,22 +292,38 @@ class DpiVpnService : VpnService() {
         return false
     }
 
-    private fun startForegroundCompat() {
-        ensureNotificationChannel()
+    private fun buildNotification(on: Boolean): Notification {
         val openIntent = PendingIntent.getActivity(
             this,
             0,
             Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        val notif: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle(getString(R.string.app_name))
-            .setContentText(getString(R.string.status_on))
+        val stopIntent = PendingIntent.getService(
+            this,
+            2,
+            Intent(this, DpiVpnService::class.java).setAction(ACTION_STOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setContentTitle(getString(if (on) R.string.status_on else R.string.status_starting))
+            .setContentText(getString(R.string.notif_tap_to_open))
             .setSmallIcon(R.drawable.ic_shield)
             .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setContentIntent(openIntent)
-            .build()
+            .addAction(R.drawable.ic_power, getString(R.string.notif_action_turn_off), stopIntent)
+        val since = startedAtMs
+        if (on && since > 0) {
+            builder.setWhen(since).setShowWhen(true).setUsesChronometer(true)
+        }
+        return builder.build()
+    }
 
+    private fun startForegroundCompat() {
+        ensureNotificationChannel()
+        val notif = buildNotification(on = running.get())
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(
                 NOTIF_ID,
@@ -314,6 +332,15 @@ class DpiVpnService : VpnService() {
             )
         } else {
             startForeground(NOTIF_ID, notif)
+        }
+    }
+
+    /** Swap "Starting…" for "Protection is on" with a live timer and the Turn off button. */
+    private fun showOnNotification() {
+        try {
+            val nm = getSystemService(NotificationManager::class.java)
+            nm?.notify(NOTIF_ID, buildNotification(on = true))
+        } catch (_: Exception) {
         }
     }
 
