@@ -44,23 +44,68 @@ jobs:
       - name: Run unit tests
         run: ./gradlew testDebugUnitTest
 
+      - name: Derive version from tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          # v1.2.3 / v1.2.3-rc1 -> versionName 1.2.3[-rc1]
+          # versionCode = major*1000000 + minor*10000 + patch*100 + channel
+          # channel: stable 99; alpha 0..29, beta 30..59, rc 60..89 (+ number)
+          name="${TAG#v}"
+          if ! [[ "$name" =~ ^([0-9]+)(\.([0-9]+))?(\.([0-9]+))?(-([0-9A-Za-z.-]+))?$ ]]; then
+            echo "Tag $TAG is not a semantic version (vX.Y.Z or vX.Y.Z-rc1)" >&2
+            exit 1
+          fi
+          major=${BASH_REMATCH[1]}; minor=${BASH_REMATCH[3]:-0}; patch=${BASH_REMATCH[5]:-0}
+          pre=$(echo "${BASH_REMATCH[7]}" | tr '[:upper:]' '[:lower:]')
+          if [ -z "$pre" ]; then
+            channel=99
+          else
+            case "$pre" in
+              alpha*|a*) base=0 ;;
+              beta*|b*) base=30 ;;
+              rc*|pre*) base=60 ;;
+              *) base=0 ;;
+            esac
+            num=$(echo "$pre" | grep -oE '[0-9]+' | tail -n1)
+            num=${num:-0}
+            [ "$num" -gt 29 ] && num=29
+            channel=$((base + num))
+          fi
+          code=$((major * 1000000 + minor * 10000 + patch * 100 + channel))
+          echo "VERSION_NAME=$name" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$code" >> "$GITHUB_ENV"
+          echo "versionName=$name versionCode=$code"
+
       - name: Decode release keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
           if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "KEYSTORE_BASE64 secret is missing" >&2
+            echo "::warning::KEYSTORE_BASE64 secret is not set; signing with the public development key (keystore/dev.keystore). See docs/OTA_SETUP.md."
+            echo "SIGNING=dev" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          if ! echo "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > "$RUNNER_TEMP/release.jks" 2>/dev/null \
+             || [ ! -s "$RUNNER_TEMP/release.jks" ]; then
+            echo "::error::KEYSTORE_BASE64 is not valid Base64 of a keystore file. Re-create it (docs/OTA_SETUP.md step 2)."
             exit 1
           fi
-          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          if ! keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" > /dev/null 2>&1; then
+            echo "::error::Keystore could not be opened: wrong KEYSTORE_PASSWORD, or KEY_ALIAS not found in the keystore."
+            exit 1
+          fi
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          echo "SIGNING=release" >> "$GITHUB_ENV"
 
       - name: Build release APKs
         env:
-          KEYSTORE_FILE: ${{ runner.temp }}/release.jks
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew assembleRelease
+        run: ./gradlew assembleRelease -PversionName="$VERSION_NAME" -PversionCode="$VERSION_CODE"
 
       - name: Clean up keystore
         if: always()
@@ -79,12 +124,26 @@ jobs:
             fi
             cp "$src" "release-assets/GoodbyeDPI-${TAG}-${abi}.apk"
           done
+          (cd release-assets && sha256sum *.apk > SHA256SUMS.txt)
+          cat release-assets/SHA256SUMS.txt
 
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          gh release create "$TAG" release-assets/*.apk \
-            --title "GoodbyeDPI $TAG" \
-            --generate-notes
+          args=(--title "GoodbyeDPI $TAG")
+          if [ -f "docs/releases/${TAG}.md" ]; then
+            args+=(--notes-file "docs/releases/${TAG}.md")
+          else
+            args+=(--generate-notes)
+          fi
+          case "$TAG" in
+            *-*) args+=(--prerelease) ;;
+          esac
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            # Release already exists (e.g. created by hand): attach/replace assets.
+            gh release upload "$TAG" release-assets/*.apk release-assets/SHA256SUMS.txt --clobber
+          else
+            gh release create "$TAG" release-assets/*.apk release-assets/SHA256SUMS.txt "${args[@]}"
+          fi

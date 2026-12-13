@@ -5,12 +5,15 @@ import android.content.Context
 import android.content.Intent
 import android.net.VpnService
 import androidx.core.content.ContextCompat
+import io.github.srxnvseid.goodbyedpi.update.UpdateScheduler
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         if (intent?.action != Intent.ACTION_BOOT_COMPLETED) {
             return
         }
+        UpdateScheduler.sync(context)
+
         val settings = Settings(context)
         if (!settings.autostart) {
             return

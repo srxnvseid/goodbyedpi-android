@@ -9,3 +9,5 @@ local.properties
 *.jks
 *.keystore
 .superpowers/
+
+!keystore/dev.keystore

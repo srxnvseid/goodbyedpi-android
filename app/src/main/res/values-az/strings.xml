@@ -1,17 +1,76 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="handle_desc">Tərtibatçının GitHub profili</string>
     <string name="button_on">AÇIQ</string>
     <string name="button_off">BAĞLI</string>
-    <string name="power_desc">Qorumanı aç və ya bağla</string>
+    <string name="button_starting">QOŞULUR</string>
+    <string name="power_desc">Qorumanı aç</string>
+    <string name="power_desc_on">Qorumanı bağla</string>
     <string name="status_on">Qoruma açıqdır</string>
     <string name="status_off">Qoruma bağlıdır</string>
-    <string name="private_dns_warning">Android ayarlarında Şəxsi DNS açıqdır, ona görə Yandex DNS işləmir. Şəxsi DNS-i Bağlı və ya Avtomatik edin.</string>
+    <string name="status_starting">Qoşulur…</string>
+    <string name="subtitle_off">Bloklanmış saytları açmaq üçün toxunun</string>
+    <string name="subtitle_starting">Bir neçə saniyə çəkə bilər</string>
+    <string name="subtitle_on_format">Saytlar maneəsiz açılır · %1$s</string>
+    <string name="private_dns_warning">Android ayarlarında Şəxsi DNS açıqdır, ona görə tətbiq DNS bloklarını keçə bilmir. Şəxsi DNS-i Bağlı və ya Avtomatik edin.</string>
     <string name="settings_title">Ayarlar</string>
+    <string name="back">Geri</string>
+    <string name="update_later">Sonra</string>
+    <string name="update_action_update">Yenilə</string>
+    <string name="update_ready_format">Yeniləmə hazırdır: %1$s</string>
+    <string name="update_notif_title">Yeniləmə hazırdır: GoodbyeDPI %1$s</string>
+    <string name="update_notif_body_default">Yeni versiyanı yükləyib quraşdıra bilərsiniz.</string>
+    <string name="update_channel_name">Tətbiq yeniləmələri</string>
+    <string name="update_channel_desc">Yeni versiya çıxanda xəbər verir</string>
+    <string name="updates_title">Yeniləmələr və versiyalar</string>
+    <string name="update_available_format">Yeniləmə var: %1$s</string>
+    <string name="status_up_to_date">Ən son versiyadır</string>
+    <string name="status_checking">Yoxlanılır…</string>
+    <string name="status_update_available">Yeniləmə var</string>
+    <string name="status_offline">İnternet yoxdur və ya limit dolub</string>
+    <string name="pref_updates">Yeniləmələr</string>
+    <string name="pref_updates_open">Tətbiq yeniləmələri və versiyalar</string>
+    <string name="pref_auto_update">Yeniləmələri avtomatik yoxla</string>
+    <string name="pref_auto_update_summary">Təxminən 12 saatdan bir yoxlayır və yeni versiya çıxanda bildiriş göstərir</string>
+    <string name="pref_prereleases">Beta versiyaları da göstər</string>
+    <string name="pref_prereleases_summary">Sınaq versiyalarını da təklif et (daha az stabil ola bilər)</string>
+    <string name="pref_connection">Qoşulma</string>
+    <string name="pref_bypass_mode">Keçid rejimi</string>
+    <string name="bypass_standard">Standart (tövsiyə olunur)</string>
+    <string name="bypass_fast">Sürətli</string>
+    <string name="bypass_alternative">Alternativ</string>
+    <string name="bypass_classic">Klassik (v0.1)</string>
+    <string name="bypass_custom">Fərdi</string>
+    <string name="bypass_standard_desc">Sayt adını filtrdən üç üsulla gizlədir. Əksər şəbəkələr üçün ən yaxşı seçim.</string>
+    <string name="bypass_fast_desc">Saytlar daha tez açılır və daha az paket itir. Bəzi saytlar açılmasa Standart rejimə qayıdın.</string>
+    <string name="bypass_alternative_desc">Axtarış tətbiqi, video və ya bəzi saytlar Standart rejimdə açılmırsa sınayın.</string>
+    <string name="bypass_classic_desc">v0.1-dəki kimi işləyir (kompüterdəki GoodbyeDPI -9).</string>
+    <string name="bypass_custom_desc">Aşağıdakı Əlavə ayarları istifadə edir.</string>
+    <string name="pref_dns">DNS serveri</string>
+    <string name="pref_dns_summary_format">%1$s · %2$s. Bəzi saytlar ümumiyyətlə tapılmırsa başqasını sınayın.</string>
+    <string name="dns_yandex">Yandex</string>
+    <string name="dns_quad9">Quad9</string>
+    <string name="dns_opendns">OpenDNS</string>
+    <string name="pref_host_split">Sayt adını böl</string>
+    <string name="pref_host_split_summary">İlk paketi sayt adının ortasından kəsir</string>
+    <string name="pref_tlsrec">Əlaqə başlanğıcını iki hissəyə böl</string>
+    <string name="pref_tlsrec_summary">Şifrəli əlaqənin ilk mesajını sayt adının içində iki hissəyə ayırır</string>
+    <string name="pref_disorder">Qarışıq sıra</string>
+    <string name="pref_disorder_summary">Birinci hissə qalanından sonra çatır</string>
     <string name="pref_autostart">Telefon açılanda işə sal</string>
     <string name="pref_ipv6">IPv6 istifadə et</string>
+    <string name="pref_ipv6_summary">Şəbəkədə IPv6 yoxdursa, avtomatik söndürülür ki, saytlar gecikməsin</string>
     <string name="pref_always_on_title">Həmişə açıq VPN</string>
     <string name="pref_always_on_summary">Heç vaxt dayanmaması üçün Android VPN ayarlarında GoodbyeDPI üçün Həmişə açıq VPN seçimini açın.</string>
     <string name="pref_advanced">Əlavə</string>
+    <string name="pref_engine_info">Hazırkı texniki ayarlar</string>
+    <string name="engine_split_format">bölmə %1$d</string>
+    <string name="engine_host_split">adın ortasından bölmə</string>
+    <string name="engine_tlsrec">TLS qeyd bölgüsü</string>
+    <string name="engine_disorder">qarışıq sıra</string>
+    <string name="engine_quic">QUIC → TCP</string>
+    <string name="engine_fake_ttl_format">saxta paket TTL %1$d</string>
+    <string name="engine_fake_off">saxta paket yoxdur</string>
     <string name="pref_split_pos">Bölmə mövqeyi</string>
     <string name="pref_fake_on">Saxta paket</string>
     <string name="pref_fake_ttl">Saxta paket TTL</string>
@@ -21,4 +80,64 @@
     <string name="pref_credits">Təşəkkürlər</string>
     <string name="pref_credits_summary">ValdikSS-in GoodbyeDPI layihəsi və onun iştirakçıları əsasında</string>
     <string name="pref_version">Versiya</string>
+    <string name="updates_installed">Quraşdırılmış versiya</string>
+    <string name="updates_all_versions">Bütün versiyalar</string>
+    <string name="updates_loading">Versiyalar yüklənir…</string>
+    <string name="updates_never_checked">hələ yoxlanılmayıb</string>
+    <string name="updates_device_meta">Cihaz: %1$s · Yoxlanıldı: %2$s</string>
+    <string name="updates_error_offline">GitHub-a qoşulmaq alınmadı. İnterneti yoxlayın və yenidən cəhd edin.</string>
+    <string name="updates_error_rate_limited">GitHub müvəqqəti olaraq sorğuları məhdudlaşdırıb. Bir az sonra yenidən cəhd edin.</string>
+    <string name="updates_empty">Hələ heç bir versiya dərc olunmayıb.</string>
+    <string name="retry">Yenidən cəhd et</string>
+    <string name="open_github_releases">GitHub-da aç</string>
+    <string name="check_now">İndi yoxla</string>
+    <string name="chip_current">Hazırkı</string>
+    <string name="chip_latest">Ən son</string>
+    <string name="chip_newer">Daha yeni</string>
+    <string name="chip_older">Köhnə</string>
+    <string name="chip_prerelease">Beta</string>
+    <string name="no_apk_for_device">Bu cihaz üçün APK yoxdur</string>
+    <string name="show_more">Daha çox</string>
+    <string name="show_less">Daha az</string>
+    <string name="view_on_github">GitHub-da bax</string>
+    <string name="reinstall">Yenidən quraşdır</string>
+    <string name="switch_to_format">%1$s versiyasına keç</string>
+    <string name="update_download_install">Yüklə və quraşdır</string>
+    <string name="download_size_format">Yükləmə ölçüsü: %1$s</string>
+    <string name="download_in_progress">Yükləmə artıq gedir</string>
+    <string name="downloading_format">%1$s yüklənir…</string>
+    <string name="download_progress_format">%1$d%% · %2$s / %3$s</string>
+    <string name="cancel">Ləğv et</string>
+    <string name="close">Bağla</string>
+    <string name="sha_verified">Fayl yoxlanıldı (SHA-256 uyğundur)</string>
+    <string name="sha_missing">Bu versiya üçün yoxlama faylı dərc olunmayıb</string>
+    <string name="error_checksum">Yüklənən fayl zədələnib və silindi. Yenidən cəhd edin.</string>
+    <string name="error_storage">Faylı yadda saxlamaq alınmadı. Yaddaşda yer olduğunu yoxlayın.</string>
+    <string name="error_network">Yükləmə dayandı. İnterneti yoxlayın və yenidən cəhd edin.</string>
+    <string name="install_permission_title">Quraşdırmaya icazə verin</string>
+    <string name="install_permission_message">Android yeniləməni quraşdırmaq üçün icazə istəyir. Açılan ekranda «Bu mənbədən icazə ver» seçimini açın, sonra geri qayıdın — quraşdırma özü davam edəcək.</string>
+    <string name="install_permission_denied">İcazə verilmədi, ona görə yeniləmə quraşdırılmadı.</string>
+    <string name="open_settings">Ayarları aç</string>
+    <string name="install_failed_hint">Quraşdırma alınmadı. Əgər tətbiq başqa açarla imzalanıbsa (məsələn, test versiyası), əvvəlcə hazırkı versiyanı silin, sonra yenisini quraşdırın.</string>
+    <string name="hint_debug_build">Bu, test versiyasıdır. GitHub-dakı versiyalar başqa açarla imzalanıb, ona görə üstündən quraşdırma alınmaya bilər — əvvəlcə bu versiyanı silin.</string>
+    <string name="downgrade_title">%1$s versiyasına keçid</string>
+    <string name="downgrade_message">Android köhnə versiyanı yenisinin üstündən quraşdırmağa icazə vermir. Keçid iki addımdır:\n\n1. %1$s faylını Endirilənlər qovluğuna yükləyin.\n2. Hazırkı versiyanı silin, sonra yüklənmiş faylı açıb quraşdırın.</string>
+    <string name="downgrade_download">%1$s-i Endirilənlərə yüklə</string>
+    <string name="open_release_github">GitHub-da aç</string>
+    <string name="downgrade_step2_title">Addım 2: hazırkı versiyanı silin</string>
+    <string name="downgrade_step2_message">Fayl saxlanıldı:\n%1$s\n\nSilmədən sonra bu faylı Fayllar tətbiqində açıb quraşdırın.</string>
+    <string name="uninstall_current">Hazırkı versiyanı sil</string>
+
+    <string-array name="bypass_mode_entries">
+        <item>@string/bypass_standard</item>
+        <item>@string/bypass_fast</item>
+        <item>@string/bypass_alternative</item>
+        <item>@string/bypass_classic</item>
+        <item>@string/bypass_custom</item>
+    </string-array>
+    <string-array name="dns_entries">
+        <item>@string/dns_yandex</item>
+        <item>@string/dns_quad9</item>
+        <item>@string/dns_opendns</item>
+    </string-array>
 </resources>
