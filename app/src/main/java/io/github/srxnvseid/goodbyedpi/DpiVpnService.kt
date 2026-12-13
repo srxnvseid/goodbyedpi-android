@@ -17,6 +17,8 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
@@ -93,6 +95,8 @@ class DpiVpnService : VpnService() {
     private var tunInterface: ParcelFileDescriptor? = null
     private var engineThread: Thread? = null
     private var tunnelThread: Thread? = null
+    @Volatile
+    private var updateProbe: ScheduledExecutorService? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         return when (resolveServiceAction(intent?.action)) {
@@ -204,6 +208,7 @@ class DpiVpnService : VpnService() {
 
             setRunning(true)
             showOnNotification()
+            startUpdateProbe()
             requestTileUpdate()
         }
     }
@@ -229,7 +234,30 @@ class DpiVpnService : VpnService() {
         }
     }
 
+    /**
+     * While protection is on, look for a new release every few minutes so the
+     * "Update ready" notification arrives soon after it is published. Uses the
+     * small releases feed, so it costs almost no data and no API quota.
+     */
+    private fun startUpdateProbe() {
+        if (!Settings(this).autoUpdateCheck || updateProbe != null) return
+        val exec = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "gdpi-update-probe") }
+        updateProbe = exec
+        val app = applicationContext
+        exec.scheduleWithFixedDelay({
+            try {
+                if (Settings(app).autoUpdateCheck) {
+                    io.github.srxnvseid.goodbyedpi.update.UpdateChecker.probe(app, notify = true)
+                }
+            } catch (_: Throwable) {
+            }
+        }, 30_000L, io.github.srxnvseid.goodbyedpi.update.UpdatePolicy.VPN_PROBE_INTERVAL_MS, TimeUnit.MILLISECONDS)
+    }
+
     private fun cleanupLocked() {
+        updateProbe?.shutdownNow()
+        updateProbe = null
+
         // Stop in reverse order: tunnel -> tun fd -> engine
         tunnelThread?.let { t ->
             if (tunnelActive.get()) {

@@ -39,6 +39,24 @@ class UpdatePrefs(private val prefs: SharedPreferences) {
         get() = prefs.getString(KEY_LATEST_SUMMARY, null)
         set(value) = prefs.edit().putString(KEY_LATEST_SUMMARY, value).apply()
 
+    var lastProbeMs: Long
+        get() = prefs.getLong(KEY_LAST_PROBE_MS, 0L)
+        set(value) = prefs.edit().putLong(KEY_LAST_PROBE_MS, value).apply()
+
+    val feedEtag: String?
+        get() = prefs.getString(KEY_FEED_ETAG, null)
+
+    /** Tags from the last successful feed read (newline-separated in storage). */
+    val feedTags: List<String>?
+        get() = prefs.getString(KEY_FEED_TAGS, null)?.split('\n')?.filter { it.isNotEmpty() }
+
+    fun saveFeed(tags: List<String>, etag: String?) {
+        prefs.edit()
+            .putString(KEY_FEED_TAGS, tags.joinToString("\n"))
+            .putString(KEY_FEED_ETAG, etag)
+            .apply()
+    }
+
     fun saveCache(json: String, etag: String?) {
         prefs.edit()
             .putString(KEY_CACHED_JSON, json)
@@ -55,5 +73,8 @@ class UpdatePrefs(private val prefs: SharedPreferences) {
         const val KEY_LAST_NOTIFIED_TAG = "last_notified_tag"
         const val KEY_DISMISSED_TAG = "dismissed_banner_tag"
         const val KEY_LATEST_SUMMARY = "latest_summary"
+        const val KEY_LAST_PROBE_MS = "last_probe_ms"
+        const val KEY_FEED_ETAG = "feed_etag"
+        const val KEY_FEED_TAGS = "feed_tags"
     }
 }

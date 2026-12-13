@@ -18,9 +18,11 @@ object UpdateScheduler {
 
     fun schedule(context: Context) {
         val js = context.getSystemService(JobScheduler::class.java) ?: return
-        if (js.getPendingJob(JOB_ID) != null) return
+        val pending = js.getPendingJob(JOB_ID)
+        if (pending != null && pending.intervalMillis == UpdatePolicy.BACKGROUND_INTERVAL_MS) return
+        // Older versions scheduled a 12-hour job; replace it with the faster one.
         val job = JobInfo.Builder(JOB_ID, ComponentName(context, UpdateCheckJobService::class.java))
-            .setPeriodic(UpdatePolicy.BACKGROUND_INTERVAL_MS)
+            .setPeriodic(maxOf(UpdatePolicy.BACKGROUND_INTERVAL_MS, JobInfo.getMinPeriodMillis()))
             .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
             .setPersisted(true)
             .build()
