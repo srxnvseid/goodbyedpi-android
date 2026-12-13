@@ -39,11 +39,24 @@
     <string name="bypass_standard">Standart (tövsiyə olunur)</string>
     <string name="bypass_fast">Sürətli</string>
     <string name="bypass_alternative">Alternativ</string>
+    <string name="bypass_classic">Klassik (v0.1)</string>
     <string name="bypass_custom">Fərdi</string>
-    <string name="bypass_standard_desc">Ən çox saytda işləyir. Kompüterdəki GoodbyeDPI ilə eyni qayda.</string>
+    <string name="bypass_standard_desc">Sayt adını filtrdən üç üsulla gizlədir. Əksər şəbəkələr üçün ən yaxşı seçim.</string>
     <string name="bypass_fast_desc">Saytlar daha tez açılır və daha az paket itir. Bəzi saytlar açılmasa Standart rejimə qayıdın.</string>
-    <string name="bypass_alternative_desc">Standart rejim bəzi saytları açmırsa sınayın (məsələn, axtarış və ya video işləmirsə).</string>
+    <string name="bypass_alternative_desc">Axtarış tətbiqi, video və ya bəzi saytlar Standart rejimdə açılmırsa sınayın.</string>
+    <string name="bypass_classic_desc">v0.1-dəki kimi işləyir (kompüterdəki GoodbyeDPI -9).</string>
     <string name="bypass_custom_desc">Aşağıdakı Əlavə ayarları istifadə edir.</string>
+    <string name="pref_dns">DNS serveri</string>
+    <string name="pref_dns_summary_format">%1$s · %2$s. Bəzi saytlar ümumiyyətlə tapılmırsa başqasını sınayın.</string>
+    <string name="dns_yandex">Yandex</string>
+    <string name="dns_quad9">Quad9</string>
+    <string name="dns_opendns">OpenDNS</string>
+    <string name="pref_host_split">Sayt adını böl</string>
+    <string name="pref_host_split_summary">İlk paketi sayt adının ortasından kəsir</string>
+    <string name="pref_tlsrec">Əlaqə başlanğıcını iki hissəyə böl</string>
+    <string name="pref_tlsrec_summary">Şifrəli əlaqənin ilk mesajını sayt adının içində iki hissəyə ayırır</string>
+    <string name="pref_disorder">Qarışıq sıra</string>
+    <string name="pref_disorder_summary">Birinci hissə qalanından sonra çatır</string>
     <string name="pref_autostart">Telefon açılanda işə sal</string>
     <string name="pref_ipv6">IPv6 istifadə et</string>
     <string name="pref_ipv6_summary">Şəbəkədə IPv6 yoxdursa, avtomatik söndürülür ki, saytlar gecikməsin</string>
@@ -51,7 +64,11 @@
     <string name="pref_always_on_summary">Heç vaxt dayanmaması üçün Android VPN ayarlarında GoodbyeDPI üçün Həmişə açıq VPN seçimini açın.</string>
     <string name="pref_advanced">Əlavə</string>
     <string name="pref_engine_info">Hazırkı texniki ayarlar</string>
-    <string name="engine_info_format">Bölmə %1$d · %2$s · DNS %3$s · QUIC bağlıdır</string>
+    <string name="engine_split_format">bölmə %1$d</string>
+    <string name="engine_host_split">adın ortasından bölmə</string>
+    <string name="engine_tlsrec">TLS qeyd bölgüsü</string>
+    <string name="engine_disorder">qarışıq sıra</string>
+    <string name="engine_quic">QUIC → TCP</string>
     <string name="engine_fake_ttl_format">saxta paket TTL %1$d</string>
     <string name="engine_fake_off">saxta paket yoxdur</string>
     <string name="pref_split_pos">Bölmə mövqeyi</string>
@@ -115,6 +132,12 @@
         <item>@string/bypass_standard</item>
         <item>@string/bypass_fast</item>
         <item>@string/bypass_alternative</item>
+        <item>@string/bypass_classic</item>
         <item>@string/bypass_custom</item>
+    </string-array>
+    <string-array name="dns_entries">
+        <item>@string/dns_yandex</item>
+        <item>@string/dns_quad9</item>
+        <item>@string/dns_opendns</item>
     </string-array>
 </resources>

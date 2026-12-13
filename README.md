@@ -45,10 +45,13 @@ The app updates itself from [GitHub Releases](https://github.com/srxnvseid/goodb
 
 First try another **Settings → Connection → Bypass mode**, then turn protection OFF and back ON:
 
-- **Standard** — same as the desktop `-9` setup (default).
-- **Fast** — no fake packet, so pages start sooner with less packet loss.
-- **Alternative** — split after 1 byte with a shorter-lived fake packet; try it when search or some sites still fail.
-- **Custom** — uses the Advanced values below.
+- **Standard** (default) — cuts the first packet inside the site name, splits the encrypted handshake into two records inside the site name, sends the first part out of order, plus the decoy packet from desktop `-9`.
+- **Fast** — the two site-name splits only; nothing waits for a resend, so pages start sooner with the least packet loss.
+- **Alternative** — Standard without the decoy; try it when the Google app, video or some sites still fail.
+- **Classic** — exactly what v0.1 did (desktop `-9`).
+- **Custom** — uses the Advanced switches and values below.
+
+If some sites cannot be found at all, change **Settings → Connection → DNS server** (Yandex `:1253`, Quad9 `:9953`, OpenDNS `:5353`). QUIC (UDP 443) is refused instantly so browsers and apps switch to normal HTTPS, which the app can unblock.
 
 With **Custom** selected, open **Settings → Advanced**, adjust a value, then turn protection OFF and back ON:
 

@@ -144,8 +144,14 @@ class DpiVpnService : VpnService() {
             val fakeTtl = profile.fakeTtl
             val ipv6 = NetworkCheck.effectiveIpv6(this, settings.ipv6)
 
+            val dns = settings.dnsServer
+
             val eThread = Thread({
-                val rc = Native.engineRun(port, splitPos, fakeOn, fakeTtl, ipv6)
+                val rc = Native.engineRun(
+                    port, splitPos, fakeOn, fakeTtl, ipv6,
+                    profile.disorder, profile.tlsrec, profile.hostSplit,
+                    dns.ipv4, dns.port, dns.ipv6, dns.port
+                )
                 Log.i(TAG, "engineRun exited with $rc")
                 onNativeThreadExited()
             }, "gdpi-engine")

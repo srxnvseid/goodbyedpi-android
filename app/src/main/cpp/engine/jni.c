@@ -10,15 +10,36 @@ JNIEXPORT jint JNICALL
 Java_io_github_srxnvseid_goodbyedpi_Native_engineRun(JNIEnv *env, jobject thiz,
                                                      jint port, jint splitPos,
                                                      jboolean fakeOn, jint fakeTtl,
-                                                     jboolean ipv6) {
-    (void)env;
+                                                     jboolean ipv6, jboolean disorder,
+                                                     jboolean tlsrec, jboolean hostSplit,
+                                                     jstring dns4, jint dns4Port,
+                                                     jstring dns6, jint dns6Port) {
     (void)thiz;
-    struct engine_cfg cfg = {
-        .split_pos = (int)splitPos,
-        .fake_on = (fakeOn == JNI_TRUE),
-        .fake_ttl = (int)fakeTtl,
-        .ipv6 = (ipv6 == JNI_TRUE)
-    };
+    struct engine_cfg cfg;
+    memset(&cfg, 0, sizeof(cfg));
+    cfg.split_pos = (int)splitPos;
+    cfg.fake_on = (fakeOn == JNI_TRUE);
+    cfg.fake_ttl = (int)fakeTtl;
+    cfg.ipv6 = (ipv6 == JNI_TRUE);
+    cfg.disorder = (disorder == JNI_TRUE);
+    cfg.tlsrec = (tlsrec == JNI_TRUE);
+    cfg.host_split = (hostSplit == JNI_TRUE);
+    cfg.dns4_port = (int)dns4Port;
+    cfg.dns6_port = (int)dns6Port;
+    if (dns4) {
+        const char *s = (*env)->GetStringUTFChars(env, dns4, NULL);
+        if (s) {
+            strncpy(cfg.dns4, s, sizeof(cfg.dns4) - 1);
+            (*env)->ReleaseStringUTFChars(env, dns4, s);
+        }
+    }
+    if (dns6) {
+        const char *s = (*env)->GetStringUTFChars(env, dns6, NULL);
+        if (s) {
+            strncpy(cfg.dns6, s, sizeof(cfg.dns6) - 1);
+            (*env)->ReleaseStringUTFChars(env, dns6, s);
+        }
+    }
     return engine_run((int)port, &cfg);
 }
 
