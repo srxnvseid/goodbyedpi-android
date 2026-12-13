@@ -45,6 +45,11 @@ class SettingsActivity : AppCompatActivity() {
             setPreferencesFromResource(R.xml.settings, rootKey)
             val ctx = requireContext()
 
+            findPreference<Preference>("qs_tile")?.setOnPreferenceClickListener {
+                activity?.let { QuickTile.request(it) }
+                true
+            }
+
             findPreference<Preference>("always_on_vpn")?.setOnPreferenceClickListener {
                 try {
                     startActivity(Intent(AndroidSettings.ACTION_VPN_SETTINGS))

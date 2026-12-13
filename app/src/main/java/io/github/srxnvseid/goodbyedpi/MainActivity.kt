@@ -213,6 +213,10 @@ class MainActivity : AppCompatActivity() {
         if (state == VpnState.ON || (state == VpnState.OFF && lastServiceState == VpnState.STARTING)) {
             clearPending(renderNow = false)
         }
+        if (state == VpnState.ON && lastServiceState != VpnState.ON && !isFinishing) {
+            // After the first successful start, offer the Quick Settings tile once.
+            handler.postDelayed({ if (!isFinishing && !isDestroyed) QuickTile.offerOnce(this) }, 600L)
+        }
         lastServiceState = state
         render()
     }
