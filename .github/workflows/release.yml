@@ -4,6 +4,13 @@ on:
   push:
     tags:
       - "v*"
+  # "Run workflow" button: type a version, CI tags the selected branch and releases it.
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, e.g. 0.2.1 or 0.3.0-rc1"
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -17,6 +24,23 @@ jobs:
         uses: actions/checkout@v4
         with:
           submodules: recursive
+
+      - name: Resolve release tag
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            TAG="v${INPUT_VERSION#v}"
+            if git ls-remote --exit-code --tags origin "refs/tags/$TAG" > /dev/null; then
+              echo "::error::Tag $TAG already exists. Pick a higher version."
+              exit 1
+            fi
+          else
+            TAG="$REF_NAME"
+          fi
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          echo "Releasing $TAG from $(git rev-parse --short HEAD)"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -45,8 +69,6 @@ jobs:
         run: ./gradlew testDebugUnitTest
 
       - name: Derive version from tag
-        env:
-          TAG: ${{ github.ref_name }}
         run: |
           # v1.2.3 / v1.2.3-rc1 -> versionName 1.2.3[-rc1]
           # versionCode = major*1000000 + minor*10000 + patch*100 + channel
@@ -112,8 +134,6 @@ jobs:
         run: rm -f "$RUNNER_TEMP/release.jks"
 
       - name: Prepare release assets
-        env:
-          TAG: ${{ github.ref_name }}
         run: |
           mkdir -p release-assets
           for abi in universal arm64-v8a armeabi-v7a x86_64; do
@@ -130,8 +150,11 @@ jobs:
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
         run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            git tag "$TAG"
+            git push origin "refs/tags/$TAG"
+          fi
           args=(--title "GoodbyeDPI $TAG")
           if [ -f "docs/releases/${TAG}.md" ]; then
             args+=(--notes-file "docs/releases/${TAG}.md")
