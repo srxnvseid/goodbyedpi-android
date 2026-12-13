@@ -230,6 +230,7 @@ int engine_run(int port, const struct engine_cfg *cfg) {
 
     struct epoll_event events[MAX_EVENTS];
     uint64_t last_sweep = loop_now_ms();
+    uint64_t last_tick = last_sweep;
 
     for (;;) {
         pthread_mutex_lock(&g_lock);
@@ -239,7 +240,7 @@ int engine_run(int port, const struct engine_cfg *cfg) {
             break;
         }
 
-        int nfds = epoll_wait(epfd, events, MAX_EVENTS, 1000);
+        int nfds = epoll_wait(epfd, events, MAX_EVENTS, 250);
         if (nfds < 0) {
             if (errno == EINTR) {
                 continue;
@@ -257,6 +258,10 @@ int engine_run(int port, const struct engine_cfg *cfg) {
         flush_deferred();
 
         uint64_t now = loop_now_ms();
+        if (now - last_tick >= 200) {
+            relay_tick(now);
+            last_tick = now;
+        }
         if (now - last_sweep >= 1000) {
             relay_sweep(now);
             flush_deferred();

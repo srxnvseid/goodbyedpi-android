@@ -42,6 +42,8 @@ enum kind classify(const uint8_t *buf, size_t len);
 int desync_plan(enum kind k, size_t len, const struct dcfg *c, struct step *out, int max);
 int desync_exec(const uint8_t *buf, size_t len, const struct step *plan, int n,
                 const struct desync_ops *ops, void *ctx);
-int desync_send(int fd, int family, const uint8_t *buf, size_t len, const struct step *plan, int n);
+/* fake_used (may be NULL) is set to true when the decoy was really sent. */
+int desync_send(int fd, int family, const uint8_t *buf, size_t len, const struct step *plan, int n,
+                bool *fake_used);
 
 #endif /* GDPI_DESYNC_H */

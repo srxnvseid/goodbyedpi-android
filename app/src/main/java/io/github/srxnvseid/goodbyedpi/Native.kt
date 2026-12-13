@@ -21,6 +21,18 @@ object Native {
     ): Int
 
     external fun engineStop()
+
+    /** Resolvers of the real network, comma separated: DNS fallback targets. */
+    external fun setSystemDns(list: String)
+
+    /** The upstream DNS did not answer a direct check: use fallbacks at once. */
+    external fun dnsPrimaryUnreachable()
+
+    /** Decoy state, see [FakeState.fromCode]. */
+    external fun fakeState(): Int
+
+    /** True while DNS goes to the fallback resolvers. */
+    external fun dnsFallbackActive(): Boolean
     external fun tunnelRun(configYaml: String, tunFd: Int): Int
     external fun tunnelStop()
 }
