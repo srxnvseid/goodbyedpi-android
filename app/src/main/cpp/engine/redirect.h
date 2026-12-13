@@ -7,6 +7,8 @@
 
 #include "socks5.h"
 
+/* Choose the upstream DNS servers; NULL/empty/invalid values keep the defaults. */
+void redirect_set_dns(const char *dns4, int port4, const char *dns6, int port6);
 bool redirect_dns(const union addr *dst, union addr *out);
 bool quic_blocked(int proto, const union addr *dst);
 void redirect_tcp_target(const union addr *requested, union addr *out);

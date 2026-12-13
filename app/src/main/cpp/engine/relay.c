@@ -2,8 +2,10 @@
 #include "config.h"
 #include "desync.h"
 #include "loop.h"
+#include "quic.h"
 #include "redirect.h"
 #include "socks5.h"
+#include "tls.h"
 
 #include <errno.h>
 #include <netinet/in.h>
@@ -16,7 +18,7 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
-#define RELAY_BUF_SIZE       16384
+#define RELAY_BUF_SIZE       32768
 #define UDP_MAX_FLOWS        32
 #define UDP_PKT_MAX          65536
 #define HANDSHAKE_TIMEOUT_MS 15000ULL
@@ -78,7 +80,10 @@ static struct engine_cfg g_cfg = {
     .split_pos = GDPI_SPLIT_POS,
     .fake_on = GDPI_FAKE,
     .fake_ttl = GDPI_FAKE_TTL,
-    .ipv6 = true
+    .ipv6 = true,
+    .disorder = GDPI_DISORDER,
+    .tlsrec = false,
+    .host_split = false
 };
 
 void relay_set_config(const struct engine_cfg *cfg) {
@@ -87,6 +92,10 @@ void relay_set_config(const struct engine_cfg *cfg) {
         g_cfg.fake_on = GDPI_FAKE;
         g_cfg.fake_ttl = GDPI_FAKE_TTL;
         g_cfg.ipv6 = true;
+        g_cfg.disorder = GDPI_DISORDER;
+        g_cfg.tlsrec = false;
+        g_cfg.host_split = false;
+        redirect_set_dns(NULL, 0, NULL, 0);
         return;
     }
     g_cfg.split_pos = (cfg->split_pos > 0 && cfg->split_pos <= 64)
@@ -97,6 +106,53 @@ void relay_set_config(const struct engine_cfg *cfg) {
                          ? cfg->fake_ttl
                          : GDPI_FAKE_TTL;
     g_cfg.ipv6 = cfg->ipv6;
+    g_cfg.disorder = cfg->disorder;
+    g_cfg.tlsrec = cfg->tlsrec;
+    g_cfg.host_split = cfg->host_split;
+    redirect_set_dns(cfg->dns4, cfg->dns4_port, cfg->dns6, cfg->dns6_port);
+}
+
+static void compact_c2s(struct tcp_conn *c);
+
+/*
+ * Prepare the first client payload of a connection: optionally split the TLS
+ * ClientHello into two records inside the hostname (rewrites c2s in place,
+ * +5 bytes) and pick the TCP split position. Returns the split position.
+ */
+static size_t prepare_first_payload(struct tcp_conn *c, enum kind k) {
+    size_t split = (size_t)g_cfg.split_pos;
+    if (k == K_OTHER || (!g_cfg.tlsrec && !g_cfg.host_split)) {
+        return split;
+    }
+    compact_c2s(c);
+    size_t avail = c->c2s_len;
+    size_t host_off = 0;
+    size_t host_len = 0;
+    bool found = (k == K_TLS_HELLO)
+                     ? tls_find_sni(c->c2s, avail, &host_off, &host_len)
+                     : http_find_host(c->c2s, avail, &host_off, &host_len);
+    if (!found) {
+        return split;
+    }
+    size_t rec_pos = 0;
+    if (k == K_TLS_HELLO && g_cfg.tlsrec) {
+        rec_pos = host_off + 1;
+        size_t nl = tls_split_record(c->c2s, avail, RELAY_BUF_SIZE, rec_pos);
+        if (nl > 0) {
+            c->c2s_len = nl;
+        } else {
+            rec_pos = 0;
+        }
+    }
+    if (g_cfg.host_split) {
+        split = host_split_pos(host_off, host_len);
+        if (rec_pos > 0 && split >= rec_pos) {
+            split += 5;
+        }
+    } else if (rec_pos > 0 && split >= rec_pos) {
+        split += 5;
+    }
+    return split;
 }
 
 static socklen_t addr_socklen(const union addr *a) {
@@ -283,16 +339,17 @@ static bool flush_s2c(struct tcp_conn *c) {
 
 static bool flush_c2s(struct tcp_conn *c) {
     if (!c->desync_done && c->c2s_off < c->c2s_len) {
+        enum kind k = classify(c->c2s + c->c2s_off, c->c2s_len - c->c2s_off);
+        size_t split = prepare_first_payload(c, k);
         const uint8_t *p = c->c2s + c->c2s_off;
         size_t avail = c->c2s_len - c->c2s_off;
         struct dcfg cfg = {
-            .split_pos = (size_t)g_cfg.split_pos,
-            .disorder = GDPI_DISORDER,
+            .split_pos = split,
+            .disorder = g_cfg.disorder,
             .fake = g_cfg.fake_on,
             .fake_ttl = (uint8_t)g_cfg.fake_ttl
         };
         struct step plan[4];
-        enum kind k = classify(p, avail);
         int nsteps = desync_plan(k, avail, &cfg, plan, 4);
         int sent = desync_send(c->remote_ev.fd, c->remote_family, p, avail, plan, nsteps);
         if (sent < 0) {
@@ -550,6 +607,19 @@ static void on_udp_local_event(struct ev_node *node, uint32_t events) {
         }
 
         if (quic_blocked(IPPROTO_UDP, &client_dst)) {
+            /* Tell the app right away that QUIC is unavailable so it switches
+             * to TCP (which we can unblock) instead of waiting for a timeout. */
+            uint8_t vn[128];
+            size_t vlen = quic_build_version_negotiation(buf + hdr, (size_t)(n - hdr), vn, sizeof(vn));
+            if (vlen > 0) {
+                uint8_t reply[192];
+                int total = redirect_build_udp_reply(&client_dst, &client_dst, vn, vlen,
+                                                     reply, sizeof(reply));
+                if (total > 0) {
+                    sendto(c->udp_local_ev.fd, reply, (size_t)total, MSG_NOSIGNAL,
+                           &c->client_udp_addr.sa, addr_socklen(&c->client_udp_addr));
+                }
+            }
             continue;
         }
         if (!g_cfg.ipv6 && client_dst.sa.sa_family == AF_INET6) {

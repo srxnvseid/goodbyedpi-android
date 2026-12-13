@@ -135,7 +135,29 @@ static void tcp_dns_redirected(void) {
     assert(ntohs(target_norm.in.sin_port) == 443);
 }
 
+static void redirect_custom_dns(void) {
+    union addr out;
+    redirect_set_dns("9.9.9.9", 9953, "2620:fe::fe", 9953);
+    union addr dst4 = make_v4("10.10.10.53", 53);
+    assert(redirect_dns(&dst4, &out) == true);
+    union addr want4 = make_v4("9.9.9.9", 9953);
+    assert(out.in.sin_addr.s_addr == want4.in.sin_addr.s_addr);
+    assert(out.in.sin_port == want4.in.sin_port);
+    union addr dst6 = make_v6("fd00::53", 53);
+    assert(redirect_dns(&dst6, &out) == true);
+    assert(ntohs(out.in6.sin6_port) == 9953);
+
+    /* Invalid values fall back to the built-in Yandex defaults */
+    redirect_set_dns("not-an-ip", 9953, NULL, 0);
+    assert(redirect_dns(&dst4, &out) == true);
+    union addr yandex = make_v4("77.88.8.8", 1253);
+    assert(out.in.sin_addr.s_addr == yandex.in.sin_addr.s_addr);
+    assert(out.in.sin_port == yandex.in.sin_port);
+}
+
 int main(void) {
+    redirect_custom_dns();
+    redirect_set_dns(NULL, 0, NULL, 0);
     redirect_vdns4();
     redirect_vdns6();
     redirect_ignores_port_54();

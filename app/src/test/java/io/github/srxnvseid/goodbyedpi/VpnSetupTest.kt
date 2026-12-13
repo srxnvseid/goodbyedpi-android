@@ -13,6 +13,7 @@ class VpnSetupTest {
         val disallowedApps = mutableListOf<String>()
         var configuredMtu: Int = -1
         var sessionName: String? = null
+        var metered: Boolean? = null
 
         override fun setSession(session: String) {
             sessionName = session
@@ -37,6 +38,10 @@ class VpnSetupTest {
         override fun addDisallowedApplication(packageName: String) {
             disallowedApps.add(packageName)
         }
+
+        override fun setMetered(metered: Boolean) {
+            this.metered = metered
+        }
     }
 
     @Test
@@ -52,6 +57,13 @@ class VpnSetupTest {
         assertTrue(fake.routes.contains("::" to 0))
         assertTrue(fake.dnsServers.contains("10.10.10.53"))
         assertTrue(fake.dnsServers.contains("fd00::53"))
+    }
+
+    @Test
+    fun vpn_is_not_metered() {
+        val fake = FakeVpnBuilder()
+        configureBuilder(fake, ipv6 = true, own = "io.github.srxnvseid.goodbyedpi")
+        assertEquals(false, fake.metered)
     }
 
     @Test
