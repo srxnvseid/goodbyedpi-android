@@ -39,11 +39,24 @@
     <string name="bypass_standard">Стандартный (рекомендуется)</string>
     <string name="bypass_fast">Быстрый</string>
     <string name="bypass_alternative">Альтернативный</string>
+    <string name="bypass_classic">Классический (v0.1)</string>
     <string name="bypass_custom">Свой</string>
-    <string name="bypass_standard_desc">Подходит для большинства сайтов. Те же настройки, что у GoodbyeDPI на компьютере.</string>
+    <string name="bypass_standard_desc">Скрывает имя сайта от фильтра тремя способами. Лучший выбор для большинства сетей.</string>
     <string name="bypass_fast_desc">Страницы открываются быстрее, меньше потерь пакетов. Если сайт не открывается, вернитесь к Стандартному.</string>
-    <string name="bypass_alternative_desc">Попробуйте, если Стандартный режим не открывает некоторые сайты (например, поиск или видео).</string>
+    <string name="bypass_alternative_desc">Попробуйте, если приложение поиска, видео или некоторые сайты не открываются в Стандартном режиме.</string>
+    <string name="bypass_classic_desc">Работает как v0.1 (GoodbyeDPI -9 на компьютере).</string>
     <string name="bypass_custom_desc">Использует значения из раздела «Дополнительно».</string>
+    <string name="pref_dns">DNS-сервер</string>
+    <string name="pref_dns_summary_format">%1$s · %2$s. Попробуйте другой, если некоторые сайты вообще не находятся.</string>
+    <string name="dns_yandex">Яндекс</string>
+    <string name="dns_quad9">Quad9</string>
+    <string name="dns_opendns">OpenDNS</string>
+    <string name="pref_host_split">Делить имя сайта</string>
+    <string name="pref_host_split_summary">Разрезает первый пакет посередине имени сайта</string>
+    <string name="pref_tlsrec">Делить рукопожатие на две части</string>
+    <string name="pref_tlsrec_summary">Делит первое зашифрованное сообщение на две части внутри имени сайта</string>
+    <string name="pref_disorder">Обратный порядок</string>
+    <string name="pref_disorder_summary">Первая часть приходит после остальных</string>
     <string name="pref_autostart">Запускать при включении телефона</string>
     <string name="pref_ipv6">Использовать IPv6</string>
     <string name="pref_ipv6_summary">Автоматически отключается, если в сети нет IPv6, чтобы сайты не тормозили</string>
@@ -51,7 +64,11 @@
     <string name="pref_always_on_summary">Чтобы защита не отключалась, откройте настройки VPN в Android и включите Постоянный VPN для GoodbyeDPI.</string>
     <string name="pref_advanced">Дополнительно</string>
     <string name="pref_engine_info">Текущие технические настройки</string>
-    <string name="engine_info_format">Разделение %1$d · %2$s · DNS %3$s · QUIC заблокирован</string>
+    <string name="engine_split_format">разделение %1$d</string>
+    <string name="engine_host_split">разделение в имени</string>
+    <string name="engine_tlsrec">разделение TLS-записи</string>
+    <string name="engine_disorder">обратный порядок</string>
+    <string name="engine_quic">QUIC → TCP</string>
     <string name="engine_fake_ttl_format">ложный пакет TTL %1$d</string>
     <string name="engine_fake_off">без ложного пакета</string>
     <string name="pref_split_pos">Позиция разделения</string>
@@ -115,6 +132,12 @@
         <item>@string/bypass_standard</item>
         <item>@string/bypass_fast</item>
         <item>@string/bypass_alternative</item>
+        <item>@string/bypass_classic</item>
         <item>@string/bypass_custom</item>
+    </string-array>
+    <string-array name="dns_entries">
+        <item>@string/dns_yandex</item>
+        <item>@string/dns_quad9</item>
+        <item>@string/dns_opendns</item>
     </string-array>
 </resources>

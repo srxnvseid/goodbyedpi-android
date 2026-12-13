@@ -39,11 +39,24 @@
     <string name="bypass_standard">Standard (recommended)</string>
     <string name="bypass_fast">Fast</string>
     <string name="bypass_alternative">Alternative</string>
+    <string name="bypass_classic">Classic (v0.1)</string>
     <string name="bypass_custom">Custom</string>
-    <string name="bypass_standard_desc">Works for most sites. Same setup as GoodbyeDPI on a computer.</string>
+    <string name="bypass_standard_desc">Hides the site name from the filter in three ways. Best choice for most networks.</string>
     <string name="bypass_fast_desc">Pages start faster with less packet loss. Switch back to Standard if a site stops opening.</string>
-    <string name="bypass_alternative_desc">Try this if Standard does not open some sites (for example, search or video).</string>
+    <string name="bypass_alternative_desc">Try this if the search app, video or some sites don\'t open with Standard.</string>
+    <string name="bypass_classic_desc">Works exactly like v0.1 (GoodbyeDPI -9 on a computer).</string>
     <string name="bypass_custom_desc">Uses the Advanced values below.</string>
+    <string name="pref_dns">DNS server</string>
+    <string name="pref_dns_summary_format">%1$s · %2$s. Try another one if some sites can\'t be found at all.</string>
+    <string name="dns_yandex">Yandex</string>
+    <string name="dns_quad9">Quad9</string>
+    <string name="dns_opendns">OpenDNS</string>
+    <string name="pref_host_split">Split the site name</string>
+    <string name="pref_host_split_summary">Cuts the first packet in the middle of the site name</string>
+    <string name="pref_tlsrec">Split the handshake in two</string>
+    <string name="pref_tlsrec_summary">Splits the first encrypted message into two parts inside the site name</string>
+    <string name="pref_disorder">Out-of-order send</string>
+    <string name="pref_disorder_summary">The first part arrives after the rest</string>
     <string name="pref_autostart">Start when the phone turns on</string>
     <string name="pref_ipv6">Use IPv6</string>
     <string name="pref_ipv6_summary">Turned off automatically when the network has no IPv6, so sites don\'t stall</string>
@@ -51,7 +64,11 @@
     <string name="pref_always_on_summary">Turn on Always-on VPN for GoodbyeDPI in Android VPN settings if you want it to never stop.</string>
     <string name="pref_advanced">Advanced</string>
     <string name="pref_engine_info">Current technical setup</string>
-    <string name="engine_info_format">Split %1$d · %2$s · DNS %3$s · QUIC blocked</string>
+    <string name="engine_split_format">split %1$d</string>
+    <string name="engine_host_split">split inside name</string>
+    <string name="engine_tlsrec">TLS record split</string>
+    <string name="engine_disorder">disorder</string>
+    <string name="engine_quic">QUIC → TCP</string>
     <string name="engine_fake_ttl_format">fake TTL %1$d</string>
     <string name="engine_fake_off">no fake packet</string>
     <string name="pref_split_pos">Split position</string>
@@ -115,6 +132,12 @@
         <item>@string/bypass_standard</item>
         <item>@string/bypass_fast</item>
         <item>@string/bypass_alternative</item>
+        <item>@string/bypass_classic</item>
         <item>@string/bypass_custom</item>
+    </string-array>
+    <string-array name="dns_entries">
+        <item>@string/dns_yandex</item>
+        <item>@string/dns_quad9</item>
+        <item>@string/dns_opendns</item>
     </string-array>
 </resources>

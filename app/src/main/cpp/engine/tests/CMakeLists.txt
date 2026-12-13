@@ -44,3 +44,17 @@ add_executable(test_fake
 )
 target_include_directories(test_fake PRIVATE ${ENGINE_DIR})
 add_test(NAME test_fake COMMAND test_fake)
+
+add_executable(test_tls
+    test_tls.c
+    ${ENGINE_DIR}/tls.c
+)
+target_include_directories(test_tls PRIVATE ${ENGINE_DIR})
+add_test(NAME test_tls COMMAND test_tls)
+
+add_executable(test_quic
+    test_quic.c
+    ${ENGINE_DIR}/quic.c
+)
+target_include_directories(test_quic PRIVATE ${ENGINE_DIR})
+add_test(NAME test_quic COMMAND test_quic)

@@ -15,9 +15,25 @@ class BypassAndUiTest {
         val fast = BypassProfile.resolve(BypassProfile.FAST, 9, true, 3)
         assertFalse(fast.fakeOn)
         assertEquals(LaptopConfig.SPLIT_POS, fast.splitPos)
-        val custom = BypassProfile.resolve(BypassProfile.CUSTOM, 9, false, 3)
-        assertEquals(BypassProfile(BypassProfile.CUSTOM, 9, false, 3), custom)
-        assertEquals(1, BypassProfile.resolve(BypassProfile.ALTERNATIVE, 9, false, 3).splitPos)
+        assertFalse(fast.disorder)
+        assertTrue(fast.tlsrec && fast.hostSplit)
+        val custom = BypassProfile.resolve(BypassProfile.CUSTOM, 9, false, 3, false, true, false)
+        assertEquals(BypassProfile(BypassProfile.CUSTOM, 9, false, 3, false, true, false), custom)
+        val alt = BypassProfile.resolve(BypassProfile.ALTERNATIVE, 9, true, 3)
+        assertFalse(alt.fakeOn)
+        assertTrue(alt.disorder && alt.tlsrec && alt.hostSplit)
+        val standard = BypassProfile.STANDARD_PROFILE
+        assertTrue(standard.fakeOn && standard.tlsrec && standard.hostSplit && standard.disorder)
+        val classic = BypassProfile.resolve(BypassProfile.CLASSIC, 9, false, 3)
+        assertEquals(BypassProfile(BypassProfile.CLASSIC, 2, true, 8, true, false, false), classic)
+    }
+
+    @Test
+    fun dns_choices() {
+        assertEquals("77.88.8.8:1253", DnsServer.byId(null).label)
+        assertEquals("9.9.9.9:9953", DnsServer.byId(DnsServer.QUAD9).label)
+        assertEquals(5353, DnsServer.byId(DnsServer.OPENDNS).port)
+        assertEquals(DnsServer.YANDEX, DnsServer.byId("nope").id)
     }
 
     @Test
