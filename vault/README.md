@@ -1,0 +1,6 @@
+# Vault
+
+Running log of changes to GoodbyeDPI Android, one note per release
+(Obsidian-friendly Markdown). Public release notes live in `docs/releases/`.
+
+- [[changelog/2026-12-13 v0.2.0]]
