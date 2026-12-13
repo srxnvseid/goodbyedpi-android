@@ -70,7 +70,15 @@ Android requires for an in-place update. The same formula lives in
 `.github/workflows/release.yml`, `app/build.gradle.kts` and `update/SemVer.kt`
 (unit-tested).
 
-Release flow:
+Easiest release flow (no command line):
+
+1. Optional: add `docs/releases/vX.Y.Z.md` on `main` in the browser
+   (*Add file → Create new file*) with plain-language notes.
+2. Open **Actions → Release → Run workflow**, choose branch `main`, type the
+   version (`0.2.1`, or `0.3.0-rc1` for a pre-release) and press **Run workflow**.
+   CI tags `main`, builds, signs and publishes. Works from a phone browser too.
+
+Command-line release flow:
 
 ```powershell
 # 1. write user-facing notes (plain language, what changed / what is new)
