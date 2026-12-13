@@ -38,7 +38,8 @@ class NetworkHealthTest {
         val list = listOf(
             "192.168.1.1", "127.0.0.1", "10.10.10.53", "fe80::1", "2001:db8::53", "192.168.1.1", "fd00::53"
         ).map { InetAddress.getByName(it) }
-        assertEquals(listOf("192.168.1.1", "2001:db8::53"), usableSystemDns(list))
+        val expected = listOf("192.168.1.1", "2001:db8::53").map { InetAddress.getByName(it).hostAddress }
+        assertEquals(expected, usableSystemDns(list))
     }
 
     @Test
