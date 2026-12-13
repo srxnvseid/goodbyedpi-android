@@ -63,13 +63,21 @@ fun isDnsReplyFor(reply: ByteArray, length: Int, id: Int): Boolean {
 }
 
 /** Keep only resolvers the engine can use as a fallback (no loopback, no our own). */
-fun usableSystemDns(addresses: List<InetAddress>): List<String> =
-    addresses.asSequence()
+fun usableSystemDns(addresses: List<InetAddress>): List<String> {
+    val own = listOf(LaptopConfig.VDNS4, LaptopConfig.VDNS6).mapNotNull {
+        try {
+            InetAddress.getByName(it)
+        } catch (_: Exception) {
+            null
+        }
+    }
+    return addresses.asSequence()
         .filter { !it.isLoopbackAddress && !it.isAnyLocalAddress && !it.isLinkLocalAddress }
+        .filter { addr -> own.none { it == addr } }
         .mapNotNull { it.hostAddress?.substringBefore('%') }
-        .filter { it != LaptopConfig.VDNS4 && it != LaptopConfig.VDNS6 }
         .distinct()
         .toList()
+}
 
 object NetworkHealth {
     private const val TAG = "NetworkHealth"
