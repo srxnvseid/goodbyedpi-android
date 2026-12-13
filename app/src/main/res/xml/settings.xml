@@ -2,42 +2,97 @@
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
-    <SwitchPreferenceCompat
-        android:defaultValue="false"
-        android:key="autostart"
-        android:title="@string/pref_autostart" />
+    <PreferenceCategory
+        android:title="@string/pref_updates"
+        app:iconSpaceReserved="false">
 
-    <SwitchPreferenceCompat
-        android:defaultValue="true"
-        android:key="ipv6"
-        android:title="@string/pref_ipv6" />
+        <Preference
+            android:icon="@drawable/ic_update"
+            android:key="updates_open"
+            android:title="@string/pref_updates_open" />
 
-    <Preference
-        android:key="always_on_vpn"
-        android:summary="@string/pref_always_on_summary"
-        android:title="@string/pref_always_on_title" />
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="auto_update_check"
+            android:summary="@string/pref_auto_update_summary"
+            android:title="@string/pref_auto_update"
+            app:iconSpaceReserved="false" />
 
-    <PreferenceCategory android:title="@string/pref_advanced">
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="include_prereleases"
+            android:summary="@string/pref_prereleases_summary"
+            android:title="@string/pref_prereleases"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:title="@string/pref_connection"
+        app:iconSpaceReserved="false">
+
+        <ListPreference
+            android:defaultValue="standard"
+            android:dialogTitle="@string/pref_bypass_mode"
+            android:entries="@array/bypass_mode_entries"
+            android:entryValues="@array/bypass_mode_values"
+            android:key="bypass_mode"
+            android:title="@string/pref_bypass_mode"
+            app:iconSpaceReserved="false" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="autostart"
+            android:title="@string/pref_autostart"
+            app:iconSpaceReserved="false" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="ipv6"
+            android:summary="@string/pref_ipv6_summary"
+            android:title="@string/pref_ipv6"
+            app:iconSpaceReserved="false" />
+
+        <Preference
+            android:key="always_on_vpn"
+            android:summary="@string/pref_always_on_summary"
+            android:title="@string/pref_always_on_title"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:title="@string/pref_advanced"
+        app:iconSpaceReserved="false">
+
+        <Preference
+            android:key="engine_info"
+            android:selectable="false"
+            android:title="@string/pref_engine_info"
+            app:iconSpaceReserved="false" />
 
         <EditTextPreference
             android:defaultValue="2"
             android:key="split_pos"
             android:title="@string/pref_split_pos"
+            app:iconSpaceReserved="false"
             app:useSimpleSummaryProvider="true" />
 
         <SwitchPreferenceCompat
             android:defaultValue="true"
             android:key="fake_on"
-            android:title="@string/pref_fake_on" />
+            android:title="@string/pref_fake_on"
+            app:iconSpaceReserved="false" />
 
         <EditTextPreference
             android:defaultValue="8"
             android:key="fake_ttl"
             android:title="@string/pref_fake_ttl"
+            app:iconSpaceReserved="false"
             app:useSimpleSummaryProvider="true" />
     </PreferenceCategory>
 
-    <PreferenceCategory android:title="@string/pref_about">
+    <PreferenceCategory
+        android:title="@string/pref_about"
+        app:iconSpaceReserved="false">
 
         <Preference
             android:icon="@drawable/ic_person"
@@ -70,8 +125,8 @@
             android:title="@string/pref_credits" />
 
         <Preference
+            android:icon="@drawable/ic_update"
             android:key="about_version"
-            android:selectable="false"
             android:title="@string/pref_version" />
     </PreferenceCategory>
 </PreferenceScreen>

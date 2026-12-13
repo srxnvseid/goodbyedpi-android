@@ -1,18 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/settingsRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/screen_bg"
-    android:fitsSystemWindows="true"
+    android:background="@color/surface_base"
     android:orientation="vertical">
 
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/settingsToolbar"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
-        android:background="@color/screen_bg"
+        android:background="@color/surface_base"
+        app:navigationContentDescription="@string/back"
         app:navigationIcon="@drawable/ic_back"
+        app:titleTextAppearance="@style/Text.Title"
         app:titleTextColor="@color/text_primary" />
 
     <FrameLayout
