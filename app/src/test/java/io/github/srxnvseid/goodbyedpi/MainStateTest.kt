@@ -53,6 +53,23 @@ class MainStateTest {
         assertTrue(settings.fakeOn)
         assertTrue(settings.ipv6)
         assertFalse(settings.autostart)
+        assertTrue(settings.autoUpdateCheck)
+        assertFalse(settings.includePrereleases)
+        assertEquals(BypassProfile.STANDARD, settings.bypassMode)
+        assertEquals(BypassProfile.STANDARD_PROFILE, settings.profile)
+    }
+
+    @Test
+    fun customized_advanced_values_become_custom_mode() {
+        val prefs = InMemoryPrefs()
+        prefs.map["split_pos"] = "3"
+        val settings = Settings(prefs)
+        assertEquals(BypassProfile.CUSTOM, settings.bypassMode)
+        assertEquals(3, settings.profile.splitPos)
+
+        prefs.map["bypass_mode"] = BypassProfile.FAST
+        assertEquals(BypassProfile.FAST, settings.bypassMode)
+        assertFalse(settings.profile.fakeOn)
     }
 
     @Test
