@@ -25,15 +25,24 @@ keytool -genkeypair -v `
 ## 2. Add the four repository secrets
 
 ```powershell
-# Base64-encode the keystore (one line, no wrapping)
-[Convert]::ToBase64String([IO.File]::ReadAllBytes("goodbyedpi-release.jks")) | Set-Content -NoNewline keystore.b64
+gh auth status   # must be logged in with access to the repo
 
-gh secret set KEYSTORE_BASE64 -R srxnvseid/goodbyedpi-android < keystore.b64
-gh secret set KEYSTORE_PASSWORD -R srxnvseid/goodbyedpi-android   # paste the store password
+# Use the full path: .NET does not follow PowerShell's current directory.
+$jks = (Resolve-Path .\goodbyedpi-release.jks).Path
+$b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes($jks))
+
+# PowerShell has no "<" redirection: pipe the value or use -b.
+$b64 | gh secret set KEYSTORE_BASE64 -R srxnvseid/goodbyedpi-android
 gh secret set KEY_ALIAS -R srxnvseid/goodbyedpi-android -b "goodbyedpi"
-gh secret set KEY_PASSWORD -R srxnvseid/goodbyedpi-android        # paste the key password
-Remove-Item keystore.b64
+gh secret set KEYSTORE_PASSWORD -R srxnvseid/goodbyedpi-android -b "YOUR_PASSWORD"
+gh secret set KEY_PASSWORD -R srxnvseid/goodbyedpi-android -b "YOUR_PASSWORD"
+
+gh secret list -R srxnvseid/goodbyedpi-android   # should list all four
 ```
+
+No CLI? Add them at *Settings → Secrets and variables → Actions → New
+repository secret* (`Set-Clipboard $b64` copies the Base64 value).
+If `gh` answers 403, run `gh auth refresh -h github.com -s repo`.
 
 **Until these secrets exist** the Release workflow signs with the public
 development key in `keystore/dev.keystore` (a warning appears in the run).
