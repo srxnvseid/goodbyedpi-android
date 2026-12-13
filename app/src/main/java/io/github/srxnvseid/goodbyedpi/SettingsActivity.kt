@@ -99,6 +99,7 @@ class SettingsActivity : AppCompatActivity() {
                     val app = ctx.applicationContext
                     val ref = WeakReference(this)
                     UpdatePrefs(app).lastCheckMs = 0L
+                    UpdatePrefs(app).lastProbeMs = 0L
                     view?.post {
                         UpdateChecker.checkInBackgroundIfDue(app) {
                             ref.get()?.activity?.runOnUiThread { ref.get()?.renderUpdateRow() }

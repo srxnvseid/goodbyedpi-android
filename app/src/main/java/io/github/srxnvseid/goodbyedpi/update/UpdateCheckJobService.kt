@@ -16,7 +16,7 @@ class UpdateCheckJobService : JobService() {
         }
         val t = Thread({
             try {
-                UpdateChecker.check(applicationContext, notify = true)
+                UpdateChecker.probe(applicationContext, notify = true)
             } catch (_: Exception) {
             } finally {
                 jobFinished(params, false)

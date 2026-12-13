@@ -151,8 +151,14 @@ object ReleaseSelector {
 
 object UpdatePolicy {
 
-    const val BACKGROUND_INTERVAL_MS = 12L * 60 * 60 * 1000
-    const val FOREGROUND_INTERVAL_MS = 6L * 60 * 60 * 1000
+    /** Background probe (JobScheduler minimum period). */
+    const val BACKGROUND_INTERVAL_MS = 15L * 60 * 1000
+    /** Probe while protection is on (the VPN service is already running). */
+    const val VPN_PROBE_INTERVAL_MS = 5L * 60 * 1000
+    /** Full API refresh even when the feed shows nothing new. */
+    const val FULL_CHECK_INTERVAL_MS = 12L * 60 * 60 * 1000
+    /** Opening the app re-probes at most this often. */
+    const val FOREGROUND_INTERVAL_MS = 60L * 1000
 
     /** Notify once per new release tag, and only when it is newer than what is installed. */
     fun shouldNotify(latestTag: String?, lastNotifiedTag: String?, currentVersionName: String): Boolean {
@@ -169,6 +175,27 @@ object UpdatePolicy {
 
     fun hasUpdate(latestTag: String?, currentVersionName: String): Boolean =
         !latestTag.isNullOrEmpty() && compareVersions(latestTag, currentVersionName) > 0
+
+    /**
+     * After a cheap feed probe: run the full API check when the feed shows a
+     * version newer than installed that we have not recorded (or, for
+     * background checks, not yet notified), or when the periodic refresh is due.
+     */
+    fun needsFullCheck(
+        newestFeedTag: String?,
+        currentVersionName: String,
+        latestKnownTag: String?,
+        lastNotifiedTag: String?,
+        notify: Boolean,
+        nowMs: Long,
+        lastFullCheckMs: Long
+    ): Boolean {
+        if (newestFeedTag != null && compareVersions(newestFeedTag, currentVersionName) > 0) {
+            if (newestFeedTag != latestKnownTag) return true
+            if (notify && newestFeedTag != lastNotifiedTag) return true
+        }
+        return isCheckDue(nowMs, lastFullCheckMs, FULL_CHECK_INTERVAL_MS)
+    }
 
     /** A check is due when never run, when [intervalMs] passed, or the clock went backwards. */
     fun isCheckDue(nowMs: Long, lastCheckMs: Long, intervalMs: Long): Boolean =

@@ -1,6 +1,7 @@
 package io.github.srxnvseid.goodbyedpi
 
 import io.github.srxnvseid.goodbyedpi.update.ReleaseAsset
+import io.github.srxnvseid.goodbyedpi.update.ReleaseFeed
 import io.github.srxnvseid.goodbyedpi.update.ReleaseParser
 import io.github.srxnvseid.goodbyedpi.update.ReleaseSelector
 import io.github.srxnvseid.goodbyedpi.update.UpdatePolicy
@@ -123,10 +124,43 @@ class ReleaseSelectionTest {
         assertFalse(UpdatePolicy.shouldShowBanner("v0.2.0", "v0.2.0", "0.1.0"))
         assertTrue(UpdatePolicy.shouldShowBanner("v0.3.0", "v0.2.0", "0.1.0"))
 
-        val h6 = UpdatePolicy.FOREGROUND_INTERVAL_MS
+        val h6 = 6L * 60 * 60 * 1000
         assertTrue(UpdatePolicy.isCheckDue(1_000L, 0L, h6))
         assertFalse(UpdatePolicy.isCheckDue(10_000L + h6 - 1, 10_000L, h6))
         assertTrue(UpdatePolicy.isCheckDue(10_000L + h6, 10_000L, h6))
         assertTrue(UpdatePolicy.isCheckDue(5_000L, 10_000L, h6))
+    }
+
+    @Test
+    fun parses_release_feed_tags() {
+        val atom = """<?xml version="1.0"?><feed>
+            <link rel="alternate" href="https://github.com/srxnvseid/goodbyedpi-android/releases"/>
+            <entry><link rel="alternate" href="https://github.com/srxnvseid/goodbyedpi-android/releases/tag/v0.3.0-rc1"/></entry>
+            <entry><link rel="alternate" href="https://github.com/srxnvseid/goodbyedpi-android/releases/tag/v0.2.1"/></entry>
+            <entry><link rel="alternate" href="https://github.com/srxnvseid/goodbyedpi-android/releases/tag/v0.2.0"/></entry>
+            <entry><link rel="alternate" href="https://github.com/srxnvseid/goodbyedpi-android/releases/tag/nightly"/></entry>
+            </feed>"""
+        val tags = ReleaseFeed.parseTags(atom)
+        assertEquals(listOf("v0.3.0-rc1", "v0.2.1", "v0.2.0", "nightly"), tags)
+        assertEquals("v0.2.1", ReleaseFeed.newestTag(tags, includePrereleases = false))
+        assertEquals("v0.3.0-rc1", ReleaseFeed.newestTag(tags, includePrereleases = true))
+        assertNull(ReleaseFeed.newestTag(listOf("nightly"), true))
+    }
+
+    @Test
+    fun full_check_only_when_feed_shows_something_new() {
+        val now = 100L * 60 * 60 * 1000
+        val recent = now - 60_000L
+        // New tag not seen yet -> full check
+        assertTrue(UpdatePolicy.needsFullCheck("v0.2.2", "0.2.1", "v0.2.1", "v0.2.1", true, now, recent))
+        // Already known but not notified yet (background) -> full check to notify
+        assertTrue(UpdatePolicy.needsFullCheck("v0.2.2", "0.2.1", "v0.2.2", null, true, now, recent))
+        // Known and notified -> nothing to do
+        assertFalse(UpdatePolicy.needsFullCheck("v0.2.2", "0.2.1", "v0.2.2", "v0.2.2", true, now, recent))
+        // App open (no notify) and already known -> nothing to do
+        assertFalse(UpdatePolicy.needsFullCheck("v0.2.2", "0.2.1", "v0.2.2", null, false, now, recent))
+        // Up to date -> nothing, unless the 12h refresh is due
+        assertFalse(UpdatePolicy.needsFullCheck("v0.2.1", "0.2.1", null, null, true, now, recent))
+        assertTrue(UpdatePolicy.needsFullCheck("v0.2.1", "0.2.1", null, null, true, now, now - UpdatePolicy.FULL_CHECK_INTERVAL_MS))
     }
 }

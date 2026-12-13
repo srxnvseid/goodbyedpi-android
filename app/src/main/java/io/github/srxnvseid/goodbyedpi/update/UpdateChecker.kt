@@ -51,17 +51,49 @@ object UpdateChecker {
         return Outcome(result, releases, latest)
     }
 
-    /** Fire-and-forget foreground check, throttled to once every 6 hours. */
+    /**
+     * Cheap probe of the releases feed; runs the full [check] only when a new
+     * version appears (or the 12-hour refresh is due). Blocking; background thread.
+     */
+    fun probe(context: Context, notify: Boolean): Outcome? {
+        val app = context.applicationContext
+        val prefs = UpdatePrefs(app)
+        val settings = Settings(app)
+        val now = System.currentTimeMillis()
+        val tags = ReleaseFeed.fetchTags(prefs, userAgent(app))
+        prefs.lastProbeMs = now
+        if (tags == null) {
+            // Feed unreachable: fall back to the API only when the refresh is due.
+            return if (UpdatePolicy.isCheckDue(now, prefs.lastCheckMs, UpdatePolicy.FULL_CHECK_INTERVAL_MS)) {
+                check(app, notify)
+            } else {
+                null
+            }
+        }
+        val newest = ReleaseFeed.newestTag(tags, settings.includePrereleases)
+        val full = UpdatePolicy.needsFullCheck(
+            newest,
+            appVersionName(app),
+            prefs.latestAvailableTag,
+            prefs.lastNotifiedTag,
+            notify,
+            now,
+            prefs.lastCheckMs
+        )
+        return if (full) check(app, notify) else null
+    }
+
+    /** Fire-and-forget probe when the app opens, at most once a minute. */
     fun checkInBackgroundIfDue(context: Context, onDone: (() -> Unit)? = null) {
         val app = context.applicationContext
         if (!Settings(app).autoUpdateCheck) return
         val prefs = UpdatePrefs(app)
-        if (!UpdatePolicy.isCheckDue(System.currentTimeMillis(), prefs.lastCheckMs, UpdatePolicy.FOREGROUND_INTERVAL_MS)) {
+        if (!UpdatePolicy.isCheckDue(System.currentTimeMillis(), prefs.lastProbeMs, UpdatePolicy.FOREGROUND_INTERVAL_MS)) {
             return
         }
         Thread({
             try {
-                check(app, notify = false)
+                probe(app, notify = false)
             } catch (_: Exception) {
             }
             onDone?.invoke()

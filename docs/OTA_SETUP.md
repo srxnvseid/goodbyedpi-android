@@ -119,9 +119,15 @@ In the app:
 - **Blocked networks**: while protection is on, update traffic is routed
   through the local bypass engine (the app itself is excluded from the VPN),
   falling back to a direct connection.
-- **Background**: JobScheduler job `1001`, every 12h, any network,
-  persisted across reboots; plus a foreground check at most every 6h when the
-  home screen opens. Turning *Check for updates automatically* off cancels it.
+- **Fast detection**: a cheap probe of the public `releases.atom` feed (not the
+  REST API, so no rate limit) runs every **5 minutes while protection is on**
+  (inside the VPN service), every **15 minutes** in the background
+  (JobScheduler job `1001`, the Android minimum; persisted, rescheduled on boot
+  and after each app update), and each time the app opens (≤ once a minute).
+  The full API check runs only when the feed shows a new tag, or every 12h.
+  Android may delay background jobs in deep sleep (Doze); with protection on,
+  the notification normally arrives within ~5 minutes of publishing.
+  Turning *Check for updates automatically* off cancels all of this.
 - **Notification**: once per new tag (`last_notified_tag`), only if
   notifications are allowed. Tapping opens Updates; the **Update** action starts
   the download. The home banner can be dismissed per tag.
