@@ -62,6 +62,12 @@
             app:iconSpaceReserved="false" />
 
         <Preference
+            android:key="qs_tile"
+            android:summary="@string/pref_qs_tile_summary"
+            android:title="@string/pref_qs_tile"
+            app:iconSpaceReserved="false" />
+
+        <Preference
             android:key="always_on_vpn"
             android:summary="@string/pref_always_on_summary"
             android:title="@string/pref_always_on_title"

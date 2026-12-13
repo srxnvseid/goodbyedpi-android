@@ -23,6 +23,12 @@
     <string name="subtitle_starting">Bir neçə saniyə çəkə bilər</string>
     <string name="subtitle_on_format">Saytlar maneəsiz açılır · %1$s</string>
     <string name="private_dns_warning">Android ayarlarında Şəxsi DNS açıqdır, ona görə tətbiq DNS bloklarını keçə bilmir. Şəxsi DNS-i Bağlı və ya Avtomatik edin.</string>
+    <string name="notif_tap_to_open">Tətbiqi açmaq üçün toxunun</string>
+    <string name="notif_action_turn_off">Bağla</string>
+    <string name="pref_qs_tile">Sürətli ayarlara əlavə et</string>
+    <string name="pref_qs_tile_summary">Bildiriş panelindən bir toxunuşla aç və bağla</string>
+    <string name="qs_tile_manual_title">Sürətli ayarlara əlavə etmək</string>
+    <string name="qs_tile_manual_message">1. Ekranın yuxarısından iki dəfə aşağı sürüşdürün.\n2. Qələm (Redaktə et) düyməsinə toxunun.\n3. GoodbyeDPI plitəsini yuxarıdakı siyahıya sürükləyin.</string>
     <string name="settings_title">Ayarlar</string>
     <string name="back">Geri</string>
     <string name="update_later">Sonra</string>
