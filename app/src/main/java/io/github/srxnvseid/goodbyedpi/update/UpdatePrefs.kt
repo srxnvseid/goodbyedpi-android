@@ -39,6 +39,25 @@ class UpdatePrefs(private val prefs: SharedPreferences) {
         get() = prefs.getString(KEY_LATEST_SUMMARY, null)
         set(value) = prefs.edit().putString(KEY_LATEST_SUMMARY, value).apply()
 
+    /** The version that ran last, to tell an update from a reinstall. */
+    var seenVersion: String?
+        get() = prefs.getString(KEY_SEEN_VERSION, null)
+        set(value) = prefs.edit().putString(KEY_SEEN_VERSION, value).apply()
+
+    /** "Updated to" still has to be shown inside the app: it could not be a notification. */
+    var installedNotice: Boolean
+        get() = prefs.getBoolean(KEY_INSTALLED_NOTICE, false)
+        set(value) = prefs.edit().putBoolean(KEY_INSTALLED_NOTICE, value).apply()
+
+    var lastDownloadTryMs: Long
+        get() = prefs.getLong(KEY_LAST_DOWNLOAD_TRY_MS, 0L)
+        set(value) = prefs.edit().putLong(KEY_LAST_DOWNLOAD_TRY_MS, value).apply()
+
+    /** The version whose APK is downloaded and checked; only decides the wording. */
+    var readyTag: String?
+        get() = prefs.getString(KEY_READY_TAG, null)
+        set(value) = prefs.edit().putString(KEY_READY_TAG, value).apply()
+
     var lastProbeMs: Long
         get() = prefs.getLong(KEY_LAST_PROBE_MS, 0L)
         set(value) = prefs.edit().putLong(KEY_LAST_PROBE_MS, value).apply()
@@ -89,6 +108,10 @@ class UpdatePrefs(private val prefs: SharedPreferences) {
         const val KEY_LAST_NOTIFIED_TAG = "last_notified_tag"
         const val KEY_DISMISSED_TAG = "dismissed_banner_tag"
         const val KEY_LATEST_SUMMARY = "latest_summary"
+        const val KEY_SEEN_VERSION = "seen_version"
+        const val KEY_INSTALLED_NOTICE = "installed_notice"
+        const val KEY_LAST_DOWNLOAD_TRY_MS = "last_download_try_ms"
+        const val KEY_READY_TAG = "ready_tag"
         const val KEY_LAST_PROBE_MS = "last_probe_ms"
         const val KEY_IN_APP_TAG = "in_app_notice_tag"
         const val KEY_IN_APP_MS = "in_app_notice_ms"

@@ -80,7 +80,9 @@ plain: technical details live in **Settings → Advanced → Current technical s
 Logo and name, settings icon. Then the disc (`bg_disc`, tinted in code), the
 status headline and one line of detail; while on, that line has a live timer.
 State comes from `DpiVpnService.currentState` (`OFF` / `STARTING` / `ON`). The
-footer (version and `@srxnvseid`) opens Updates.
+footer (version and `@srxnvseid`) opens Updates. Without internet the detail line
+says so in `warning_text`. Below the status, two quiet text buttons: **Report a
+problem** (GitHub issues) and **Share the app**.
 
 ### Update banner
 Above the disc when a release is ready: title, one-line summary, **Update** and

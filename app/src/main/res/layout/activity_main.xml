@@ -187,6 +187,35 @@
                     android:text="@string/subtitle_off" />
             </LinearLayout>
 
+            <!-- Quiet shortcuts -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/reportButton"
+                    style="@style/Button.Text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/report_problem"
+                    app:icon="@drawable/ic_report"
+                    app:iconSize="18dp"
+                    app:iconTint="@color/text_secondary" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/shareButton"
+                    style="@style/Button.Text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:text="@string/share_app"
+                    app:icon="@drawable/ic_share"
+                    app:iconSize="18dp"
+                    app:iconTint="@color/text_secondary" />
+            </LinearLayout>
+
             <!-- Private DNS warning -->
             <LinearLayout
                 android:id="@+id/privateDnsWarning"

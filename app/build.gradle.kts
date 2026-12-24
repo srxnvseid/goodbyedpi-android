@@ -30,7 +30,7 @@ fun versionCodeFor(name: String): Int {
     return major * 1_000_000 + minor * 10_000 + patch * 100 + channel
 }
 
-val appVersionName: String = (findProperty("versionName") as String?)?.removePrefix("v") ?: "0.6.1"
+val appVersionName: String = (findProperty("versionName") as String?)?.removePrefix("v") ?: "0.7.0"
 val appVersionCode: Int = (findProperty("versionCode") as String?)?.toIntOrNull() ?: versionCodeFor(appVersionName)
 
 android {
@@ -44,6 +44,11 @@ android {
         targetSdk = 35
         versionCode = appVersionCode
         versionName = appVersionName
+    }
+
+    androidResources {
+        // Libraries bring ~80 languages; the app has three.
+        localeFilters += listOf("az", "en", "ru")
     }
 
     signingConfigs {
@@ -69,7 +74,8 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

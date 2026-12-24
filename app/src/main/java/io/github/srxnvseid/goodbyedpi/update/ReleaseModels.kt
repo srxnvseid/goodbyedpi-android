@@ -157,6 +157,8 @@ object UpdatePolicy {
     const val VPN_PROBE_INTERVAL_MS = 5L * 60 * 1000
     /** Full API refresh even when the feed shows nothing new. */
     const val FULL_CHECK_INTERVAL_MS = 12L * 60 * 60 * 1000
+    /** A background download that failed is tried again after this. */
+    const val DOWNLOAD_RETRY_MS = 30L * 60 * 1000
     /** Opening the app re-probes at most this often. */
     const val FOREGROUND_INTERVAL_MS = 60L * 1000
 

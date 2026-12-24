@@ -12,6 +12,8 @@ object Links {
     const val GITHUB = "https://github.com/srxnvseid"
     const val LINKEDIN = "https://www.linkedin.com/in/srxnvseid"
     const val REPO = "https://github.com/srxnvseid/goodbyedpi-android"
+    const val ISSUES = "https://github.com/srxnvseid/goodbyedpi-android/issues"
+    const val DOWNLOAD = "https://github.com/srxnvseid/goodbyedpi-android/releases/latest"
     const val CREDITS = "https://github.com/srxnvseid/goodbyedpi-android#credits"
 }
 
@@ -22,6 +24,13 @@ fun openUrl(context: Context, url: String) {
         )
     } catch (_: ActivityNotFoundException) {
     }
+}
+
+fun shareApp(context: Context) {
+    val send = Intent(Intent.ACTION_SEND)
+        .setType("text/plain")
+        .putExtra(Intent.EXTRA_TEXT, context.getString(R.string.share_text, Links.DOWNLOAD))
+    context.startActivity(Intent.createChooser(send, null))
 }
 
 fun appVersionName(context: Context): String {

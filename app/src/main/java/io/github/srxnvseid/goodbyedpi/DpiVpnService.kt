@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
@@ -19,9 +20,11 @@ import android.os.ParcelFileDescriptor
 import android.service.quicksettings.TileService
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.concurrent.Callable
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
@@ -97,6 +100,21 @@ fun configureBuilder(
     b.setMetered(false)
 }
 
+/** Crashes in a row, counting the one that just happened; a long good run starts over. */
+fun crashesInARow(previous: Int, ranMs: Long): Int =
+    if (ranMs >= DpiVpnService.STABLE_RUN_MS) 1 else previous + 1
+
+/**
+ * Whether the phone is offline, from the real networks (true = Android confirmed
+ * internet there). Null when only a test can tell: some networks block Android's
+ * own check while sites still open.
+ */
+fun offlineFrom(networks: Collection<Boolean>): Boolean? = when {
+    networks.isEmpty() -> true
+    networks.any { it } -> false
+    else -> null
+}
+
 class DpiVpnService : VpnService() {
 
     private val lock = Any()
@@ -118,11 +136,18 @@ class DpiVpnService : VpnService() {
     private var tunedNetwork: String? = null
     @Volatile
     private var updateProbe: ScheduledExecutorService? = null
+    /** The real networks, and whether Android confirmed internet on each. */
+    private val networks = ConcurrentHashMap<Network, Boolean>()
+    /** Only the newest online check counts. */
+    private val onlineRound = AtomicInteger()
+    private val recovering = AtomicBoolean(false)
+    private var crashes = 0
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         return when (resolveServiceAction(intent?.action)) {
             ServiceAction.STOP -> {
                 stopping.set(true)
+                setWanted(false)
                 ctrlExecutor.execute { stopVpn() }
                 START_NOT_STICKY
             }
@@ -138,6 +163,7 @@ class DpiVpnService : VpnService() {
 
     override fun onRevoke() {
         stopping.set(true)
+        setWanted(false)
         ctrlExecutor.execute { stopVpn() }
         super.onRevoke()
     }
@@ -158,95 +184,142 @@ class DpiVpnService : VpnService() {
                 }
                 return
             }
+            crashes = 0
+            startWithRetries()
+        }
+    }
 
+    /** Call with [lock] held, on the control thread. */
+    private fun startWithRetries() {
+        for (attempt in 1..START_ATTEMPTS) {
             setState(VpnState.STARTING)
             requestTileUpdate()
-
-            val settings = Settings(this)
-            val port = LaptopConfig.SOCKS_PORT
-            val network = NetworkKey.current(this)
-            val profile = startProfile(settings, network)
-            val ipv6 = NetworkCheck.effectiveIpv6(this, settings.ipv6)
-
-            val dns = settings.dnsServer
-            val proxy = if (settings.encryptedDns) startDnsProxy(port) else null
-            dnsProxy = proxy
-            activeProfileValue.set(profile)
-            DiagLog.add("start: mode ${settings.bypassMode}, using ${profile.mode}")
-
-            val eThread = Thread({
-                val rc = Native.engineRun(
-                    port, profile.splitPos, profile.fakeOn, profile.fakeTtl, ipv6,
-                    profile.disorder, profile.tlsrec, profile.hostSplit,
-                    dns.ipv4, dns.port, dns.ipv6, dns.port,
-                    profile.vary, proxy?.port ?: 0
-                )
-                Log.i(TAG, "engineRun exited with $rc")
-                onNativeThreadExited()
-            }, "gdpi-engine")
-            engineThread = eThread
-            eThread.start()
-
-            if (!waitForPort(port, 3000L) || stopping.get()) {
-                DiagLog.add("engine did not start")
-                Log.e(TAG, "Engine failed to bind port $port within 3s (or stopped)")
-                cleanupLocked()
-                setRunning(false)
-                requestTileUpdate()
-                stopForegroundCompat()
-                stopSelf()
+            if (startOnce()) {
+                if (!stopping.get()) setWanted(true)
+                getSystemService(NotificationManager::class.java)?.cancel(FAILED_NOTIF_ID)
                 return
             }
-
-            tryDecoyOnOldKernel(port)
-
-            // DNS failover targets: the real network's resolvers (read before the
-            // tunnel exists, so they are not our own virtual resolver).
-            pushSystemDns()
-
-            val builder = Builder()
-            configureBuilder(RealVpnBuilder(builder), ipv6 = ipv6, own = packageName, excludedApps = settings.excludedApps)
-            val tun = builder.establish()
-            if (tun == null || stopping.get()) {
-                DiagLog.add("Android refused the VPN")
-                Log.e(TAG, "VpnService.Builder.establish() returned null (or stopped)")
-                try {
-                    tun?.close()
-                } catch (_: Exception) {
-                }
-                cleanupLocked()
-                setRunning(false)
-                requestTileUpdate()
-                stopForegroundCompat()
-                stopSelf()
-                return
-            }
-            tunInterface = tun
-
-            val yaml = buildTunnelYaml(port)
-            val fd = tun.fd
-            val tThread = Thread({
-                tunnelActive.set(true)
-                try {
-                    val rc = Native.tunnelRun(yaml, fd)
-                    Log.i(TAG, "tunnelRun exited with $rc")
-                } finally {
-                    tunnelActive.set(false)
-                    onNativeThreadExited()
-                }
-            }, "gdpi-tunnel")
-            tunnelThread = tThread
-            tThread.start()
-
-            setRunning(true)
-            showOnNotification()
-            startUpdateProbe()
-            requestTileUpdate()
-            tunedNetwork = network
-            tuner = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "gdpi-tune") }
-            scheduleTune(0L, firstRun = true)
-            watchNetworks()
+            cleanupLocked()
+            // Without the VPN permission only the user can help.
+            if (stopping.get() || attempt == START_ATTEMPTS || prepare(this) != null) break
+            DiagLog.add("trying to start again")
+            pauseUnlessStopped(1000L * attempt)
         }
+        giveUp()
+    }
+
+    private fun giveUp() {
+        if (!stopping.get()) {
+            setWanted(false)
+            notifyFailed()
+        }
+        setRunning(false)
+        requestTileUpdate()
+        stopForegroundCompat()
+        stopSelf()
+    }
+
+    /** The engine or the tunnel ended without being asked to: start again. */
+    private fun recover() {
+        synchronized(lock) {
+            val wasRunning = running.getAndSet(false)
+            recovering.set(false)
+            if (!wasRunning || stopping.get()) return
+            crashes = crashesInARow(crashes, System.currentTimeMillis() - startedAt.get())
+            DiagLog.add("the engine stopped by itself ($crashes in a row)")
+            cleanupLocked()
+            if (crashes <= MAX_CRASHES) startWithRetries() else giveUp()
+        }
+    }
+
+    private fun pauseUnlessStopped(ms: Long) {
+        val until = System.currentTimeMillis() + ms
+        while (System.currentTimeMillis() < until && !stopping.get()) {
+            Thread.sleep(50L)
+        }
+    }
+
+    /** One try. On false the caller cleans up. */
+    private fun startOnce(): Boolean {
+        val settings = Settings(this)
+        val port = LaptopConfig.SOCKS_PORT
+        val network = NetworkKey.current(this)
+        val profile = startProfile(settings, network)
+        val ipv6 = NetworkCheck.effectiveIpv6(this, settings.ipv6)
+
+        val dns = settings.dnsServer
+        val proxy = if (settings.encryptedDns) startDnsProxy(port) else null
+        dnsProxy = proxy
+        activeProfileValue.set(profile)
+        DiagLog.add("start: mode ${settings.bypassMode}, using ${profile.mode}")
+
+        val eThread = Thread({
+            val rc = Native.engineRun(
+                port, profile.splitPos, profile.fakeOn, profile.fakeTtl, ipv6,
+                profile.disorder, profile.tlsrec, profile.hostSplit,
+                dns.ipv4, dns.port, dns.ipv6, dns.port,
+                profile.vary, proxy?.port ?: 0
+            )
+            Log.i(TAG, "engineRun exited with $rc")
+            onNativeThreadExited()
+        }, "gdpi-engine")
+        engineThread = eThread
+        eThread.start()
+
+        // Another program may own the port: then it answers, but our engine is gone.
+        if (!waitForPort(port, 3000L) || !eThread.isAlive || stopping.get()) {
+            DiagLog.add("engine did not start")
+            Log.e(TAG, "Engine failed to bind port $port within 3s (or stopped)")
+            return false
+        }
+
+        tryDecoyOnOldKernel(port)
+
+        // DNS failover targets: the real network's resolvers (read before the
+        // tunnel exists, so they are not our own virtual resolver).
+        pushSystemDns()
+
+        val builder = Builder()
+        configureBuilder(RealVpnBuilder(builder), ipv6 = ipv6, own = packageName, excludedApps = settings.excludedApps)
+        val tun = builder.establish()
+        if (tun == null || stopping.get()) {
+            DiagLog.add("Android refused the VPN")
+            Log.e(TAG, "VpnService.Builder.establish() returned null (or stopped)")
+            try {
+                tun?.close()
+            } catch (_: Exception) {
+            }
+            return false
+        }
+        tunInterface = tun
+
+        val yaml = buildTunnelYaml(port)
+        val fd = tun.fd
+        val tThread = Thread({
+            tunnelActive.set(true)
+            try {
+                val rc = Native.tunnelRun(yaml, fd)
+                Log.i(TAG, "tunnelRun exited with $rc")
+            } finally {
+                tunnelActive.set(false)
+                onNativeThreadExited()
+            }
+        }, "gdpi-tunnel")
+        tunnelThread = tThread
+        tThread.start()
+
+        offlineValue.set(network == null)
+        setRunning(true)
+        showOnNotification()
+        startUpdateProbe()
+        requestTileUpdate()
+        tunedNetwork = network
+        tuner = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "gdpi-tune") }
+        scheduleTune(0L, firstRun = true)
+        watchNetworks()
+        // It may have ended before it counted as running.
+        if (!eThread.isAlive) onNativeThreadExited()
+        return true
     }
 
     /**
@@ -280,19 +353,20 @@ class DpiVpnService : VpnService() {
     private fun watchNetworks() {
         val cm = getSystemService(ConnectivityManager::class.java) ?: return
         val cb = object : ConnectivityManager.NetworkCallback() {
-            private val validated = HashMap<Network, Boolean>()
-
-            override fun onAvailable(network: Network) = changed()
+            override fun onAvailable(network: Network) {
+                networks.putIfAbsent(network, false)
+                changed()
+            }
 
             override fun onLost(network: Network) {
-                validated.remove(network)
+                networks.remove(network)
                 changed()
             }
 
             /** Android may move to a new network only once it has checked it. */
             override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
                 val ok = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-                if (validated.put(network, ok) != ok) changed()
+                if (networks.put(network, ok) != ok) changed()
             }
 
             override fun onLinkPropertiesChanged(network: Network, lp: LinkProperties) = changed()
@@ -302,6 +376,11 @@ class DpiVpnService : VpnService() {
                 pushSystemDns()
                 // Addresses arrive in several steps; look once they have settled.
                 scheduleTune(1500L, firstRun = false)
+                val round = onlineRound.incrementAndGet()
+                when (val offline = offlineFrom(networks.values)) {
+                    null -> scheduleOnlineCheck(round, 1500L)
+                    else -> setOffline(offline)
+                }
             }
         }
         try {
@@ -322,6 +401,39 @@ class DpiVpnService : VpnService() {
         try {
             getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(cb)
         } catch (_: Exception) {
+        }
+    }
+
+    /** For a network that Android has not confirmed: try real sites, again every 30 s while none opens. */
+    private fun scheduleOnlineCheck(round: Int, delayMs: Long) {
+        try {
+            tuner?.schedule({
+                try {
+                    val profile = activeProfileValue.get()
+                    if (round != onlineRound.get() || !running.get() || profile == null) return@schedule
+                    val dns = Settings(this).dnsServer
+                    val opened = inParallel(SELF_TEST_HOSTS) { h ->
+                        NetworkHealth.opens(LaptopConfig.SOCKS_PORT, h, NetworkHealth.resolve(h, doh, dns), trial = profile)
+                    }.any { it }
+                    if (round != onlineRound.get() || !running.get()) return@schedule
+                    setOffline(!opened)
+                    if (!opened) scheduleOnlineCheck(round, 30_000L)
+                } catch (e: Throwable) {
+                    Log.w(TAG, "online check failed", e)
+                }
+            }, delayMs, TimeUnit.MILLISECONDS)
+        } catch (_: java.util.concurrent.RejectedExecutionException) {
+        }
+    }
+
+    private fun setOffline(value: Boolean) {
+        if (!running.get() || offlineValue.getAndSet(value) == value) return
+        DiagLog.add(if (value) "no internet" else "internet is back")
+        showOnNotification()
+        if (!value) {
+            // Tests made without internet said nothing about this network.
+            tunedNetwork = null
+            scheduleTune(1500L, firstRun = false)
         }
     }
 
@@ -448,11 +560,11 @@ class DpiVpnService : VpnService() {
     }
 
     private fun onNativeThreadExited() {
-        if (running.get() && !stopping.get()) {
-            stopping.set(true)
+        if (running.get() && !stopping.get() && recovering.compareAndSet(false, true)) {
             try {
-                ctrlExecutor.execute { stopVpn() }
+                ctrlExecutor.execute { recover() }
             } catch (_: Exception) {
+                recovering.set(false)
             }
         }
     }
@@ -470,7 +582,7 @@ class DpiVpnService : VpnService() {
 
     /**
      * While protection is on, look for a new release every few minutes so the
-     * "Update ready" notification arrives soon after it is published. Uses the
+     * update notification arrives soon after it is published. Uses the
      * small releases feed, so it costs almost no data and no API quota.
      */
     private fun startUpdateProbe() {
@@ -488,6 +600,9 @@ class DpiVpnService : VpnService() {
 
     private fun cleanupLocked() {
         unwatchNetworks()
+        networks.clear()
+        onlineRound.incrementAndGet()
+        offlineValue.set(false)
         tuneRound.incrementAndGet()
         tuner?.shutdownNow()
         tuner = null
@@ -523,7 +638,8 @@ class DpiVpnService : VpnService() {
         tunInterface = null
 
         engineThread?.let { e ->
-            Native.engineStop()
+            // A stop request to an engine that already ended would stop the next one.
+            if (e.isAlive) Native.engineStop()
             try {
                 e.join(3000L)
             } catch (_: InterruptedException) {
@@ -580,7 +696,13 @@ class DpiVpnService : VpnService() {
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(getString(if (on) R.string.status_on else R.string.status_starting))
             .setContentText(
-                getString(if (compat) R.string.notif_compat_mode else R.string.notif_tap_to_open)
+                getString(
+                    when {
+                        on && offlineValue.get() -> R.string.subtitle_offline
+                        compat -> R.string.notif_compat_mode
+                        else -> R.string.notif_tap_to_open
+                    }
+                )
             )
             .setSmallIcon(R.drawable.ic_mark)
             .setOngoing(true)
@@ -617,6 +739,41 @@ class DpiVpnService : VpnService() {
         } catch (_: Exception) {
         }
     }
+
+    /** Protection is off although the user wants it on: say so. */
+    private fun notifyFailed() {
+        try {
+            val nm = getSystemService(NotificationManager::class.java) ?: return
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                nm.createNotificationChannel(
+                    NotificationChannel(
+                        FAILED_CHANNEL_ID, getString(R.string.failed_channel_name), NotificationManager.IMPORTANCE_DEFAULT
+                    )
+                )
+            }
+            val open = PendingIntent.getActivity(
+                this, 3, Intent(this, MainActivity::class.java),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            val text = getString(R.string.failed_text)
+            nm.notify(
+                FAILED_NOTIF_ID,
+                NotificationCompat.Builder(this, FAILED_CHANNEL_ID)
+                    .setSmallIcon(R.drawable.ic_mark)
+                    .setContentTitle(getString(R.string.failed_title))
+                    .setContentText(text)
+                    .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                    .setAutoCancel(true)
+                    .setContentIntent(open)
+                    .build()
+            )
+        } catch (e: Exception) {
+            Log.w(TAG, "cannot show the failure", e)
+        }
+    }
+
+    private fun setWanted(value: Boolean) =
+        statePrefs(this).edit().putBoolean(KEY_WANTED, value).apply()
 
     private fun stopForegroundCompat() {
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -676,6 +833,30 @@ class DpiVpnService : VpnService() {
         private const val TAG = "DpiVpnService"
         private const val CHANNEL_ID = "gdpi_vpn"
         private const val NOTIF_ID = 1
+        private const val FAILED_CHANNEL_ID = "gdpi_problems"
+        private const val FAILED_NOTIF_ID = 2
+        private const val START_ATTEMPTS = 3
+        private const val MAX_CRASHES = 3
+        const val STABLE_RUN_MS = 60_000L
+        private const val KEY_WANTED = "wanted"
+
+        private fun statePrefs(context: Context) =
+            context.getSharedPreferences("vpn_state", Context.MODE_PRIVATE)
+
+        /** Protection was on and nobody turned it off; an app update only killed the process. */
+        fun wasOn(context: Context): Boolean = statePrefs(context).getBoolean(KEY_WANTED, false)
+
+        /** Start from the background, if the user has already allowed the VPN. */
+        fun startIfAllowed(context: Context) {
+            if (VpnService.prepare(context) != null) return
+            try {
+                ContextCompat.startForegroundService(
+                    context, Intent(context, DpiVpnService::class.java).setAction(ACTION_START)
+                )
+            } catch (e: Exception) {
+                Log.w(TAG, "cannot start from the background", e)
+            }
+        }
 
         const val ACTION_START = "io.github.srxnvseid.goodbyedpi.START"
         const val ACTION_STOP = "io.github.srxnvseid.goodbyedpi.STOP"
@@ -688,6 +869,12 @@ class DpiVpnService : VpnService() {
 
         private val activeProfileValue = AtomicReference<BypassProfile?>(null)
         private val decoyOff = AtomicBoolean(false)
+        private val offlineValue = AtomicBoolean(false)
+
+        /** Protection is on, but the phone has no internet. */
+        val isOffline: Boolean
+            get() = offlineValue.get()
+
         @Volatile
         private var doh: DohClient? = null
 

@@ -136,6 +136,9 @@ class UpdatesActivity : AppCompatActivity() {
         }
         calloutButton.setOnClickListener { latest?.let { startInstall(it) } }
 
+        ApkInstaller.onNotInstalled = { cancelled ->
+            if (cancelled) hintText.visibility = View.GONE else showHint(getString(R.string.install_failed_hint))
+        }
         readExtras(intent)
         UpdateNotifier.cancel(this)
 
@@ -146,6 +149,8 @@ class UpdatesActivity : AppCompatActivity() {
             releases, current, Settings(this).includePrereleases, UpdateChecker.supportedAbis()
         )
         renderAll()
+        // The announced version is usually downloaded already: install it without waiting for GitHub.
+        if (highlightTag != null && highlightTag == latest?.tag) maybeAutoDownload()
         refresh()
     }
 
@@ -154,7 +159,8 @@ class UpdatesActivity : AppCompatActivity() {
         setIntent(intent)
         readExtras(intent)
         renderList()
-        maybeAutoDownload()
+        // The list on screen can be older than the version in the notification.
+        if (highlightTag == null || highlightTag == latest?.tag) maybeAutoDownload() else refresh()
     }
 
     override fun onStart() {
@@ -165,6 +171,12 @@ class UpdatesActivity : AppCompatActivity() {
     override fun onStop() {
         DownloadController.setListener(null)
         super.onStop()
+    }
+
+    override fun onDestroy() {
+        // After a rotation the new screen has already set its own.
+        if (isFinishing) ApkInstaller.onNotInstalled = null
+        super.onDestroy()
     }
 
     private fun readExtras(intent: Intent?) {
@@ -203,11 +215,11 @@ class UpdatesActivity : AppCompatActivity() {
     private fun maybeAutoDownload() {
         if (!autoDownload || loading) return
         val target = latest ?: return
-        if (highlightTag != null && highlightTag != target.tag) {
-            // Notification was for an older "latest"; still offer the newest.
-            highlightTag = target.tag
-        }
         autoDownload = false
+        // From here the progress matters, not the card in the list.
+        highlightTag = null
+        // Rotating the screen must not open the installer again.
+        intent?.removeExtra(EXTRA_AUTO_DOWNLOAD)
         if (!DownloadController.isRunning) startInstall(target)
     }
 
@@ -242,12 +254,16 @@ class UpdatesActivity : AppCompatActivity() {
         val downloading = DownloadController.isRunning
         if (update != null && !downloading) {
             updateCallout.visibility = View.VISIBLE
-            calloutTitle.text = getString(R.string.update_ready_format, update.tag)
+            val ready = UpdatePrefs(this).readyTag == update.tag
+            calloutTitle.text = getString(
+                if (ready) R.string.update_ready_format else R.string.update_available_format, update.tag
+            )
+            calloutButton.setText(if (ready) R.string.update_action_install else R.string.update_download_install)
             val notes = notesPreview(ReleaseSelector.plainNotes(update.body), update.tag)
             calloutNotes.text = notes.ifEmpty { getString(R.string.update_notif_body_default) }
             val apk = ReleaseSelector.selectApkAsset(update.assets, UpdateChecker.supportedAbis())
             calloutSize.text = apk?.takeIf { it.size > 0 }?.let { getString(R.string.download_size_format, formatMegabytes(it.size)) } ?: ""
-            calloutSize.visibility = if (apk != null) View.VISIBLE else View.GONE
+            calloutSize.visibility = if (apk != null && !ready) View.VISIBLE else View.GONE
         } else {
             updateCallout.visibility = View.GONE
         }
@@ -301,6 +317,8 @@ class UpdatesActivity : AppCompatActivity() {
             }
             releaseList.addView(item)
         }
+        // The download progress and Cancel are above the list: stay there when one starts.
+        if (autoDownload || DownloadController.isRunning) return
         highlightView?.let { v -> scroll.post { scroll.smoothScrollTo(0, releaseList.top + v.top) } }
     }
 
@@ -519,6 +537,19 @@ class UpdatesActivity : AppCompatActivity() {
     }
 
     private fun launchInstaller(file: File) {
+        showHint(getString(R.string.installing_hint))
+        val app = applicationContext
+        Thread({
+            if (ApkInstaller.installWithoutPrompt(app, file)) return@Thread
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                hintText.visibility = View.GONE
+                openInstaller(file)
+            }
+        }, "gdpi-install").start()
+    }
+
+    private fun openInstaller(file: File) {
         if (!ApkInstaller.install(this, file)) {
             showHint(getString(R.string.install_failed_hint))
         } else if (isDebugBuild()) {

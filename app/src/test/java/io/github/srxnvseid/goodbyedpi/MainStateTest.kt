@@ -36,6 +36,20 @@ class MainStateTest {
     }
 
     @Test
+    fun crashes_add_up_until_a_long_run() {
+        assertEquals(1, crashesInARow(0, 500L))
+        assertEquals(3, crashesInARow(2, 500L))
+        assertEquals(1, crashesInARow(3, DpiVpnService.STABLE_RUN_MS))
+    }
+
+    @Test
+    fun offline_only_when_it_is_certain() {
+        assertEquals(true, offlineFrom(emptyList()))
+        assertEquals(false, offlineFrom(listOf(false, true)))
+        assertEquals(null, offlineFrom(listOf(false)))
+    }
+
+    @Test
     fun warns_when_private_dns_on() {
         assertTrue(privateDnsWarning("hostname"))
         assertFalse(privateDnsWarning("opportunistic"))

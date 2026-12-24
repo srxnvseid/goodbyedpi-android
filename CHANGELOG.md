@@ -2,6 +2,27 @@
 
 Full notes for each version: [Releases](https://github.com/srxnvseid/goodbyedpi-android/releases).
 
+## 0.7.0 - 2026-12-25
+
+### Added
+- New versions download in the background, and the notification says **Ready to install**: one tap installs it. On Android 12 and newer usually without the Android prompt. Settings → Updates → **Download updates automatically** turns it off. Nothing downloads while roaming, or on mobile data with Data Saver on. A failed download is tried again later.
+- Protection that was on comes back on after an app update.
+- **Updated to v0.7.0** message after an update.
+- **No internet** on the home screen and in the notification when the phone is offline.
+- **Report a problem** and **Share the app** on the home screen.
+
+### Fixed
+- If the engine stops by itself, protection starts again, up to three times, and a notification says when it could not.
+- After such a stop, the next start always failed once.
+- Protection showed as on when another app was using the engine's port.
+- Some blocked sites could get a wrong address when many lookups came at once. Encrypted DNS now tries a second connection before plain DNS is used.
+- On the Updates screen the download progress and **Cancel** scrolled out of view.
+
+### Changed
+- This update sets everyone's bypass mode to **Auto**, once. You can choose another one again in Settings.
+- Updates download faster inside the app: the file is fetched in 8 parts at once, and a dropped part continues where it stopped.
+- The app is about 70% smaller to download (1.7 MB instead of 5.4 MB on most phones).
+
 ## 0.6.1 - 2026-12-24
 
 ### Added

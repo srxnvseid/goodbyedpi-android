@@ -1,14 +1,17 @@
 package io.github.srxnvseid.goodbyedpi.update
 
+import android.app.PendingIntent
 import android.content.ActivityNotFoundException
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInstaller
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.provider.Settings
+import android.util.Log
 import androidx.core.content.FileProvider
 import java.io.File
 import java.io.FileInputStream
@@ -34,6 +37,47 @@ object ApkInstaller {
         } else {
             Intent(Settings.ACTION_SECURITY_SETTINGS)
         }
+
+    /** Called on the main thread when an install without the prompt ends badly. */
+    var onNotInstalled: ((cancelled: Boolean) -> Unit)? = null
+
+    /**
+     * Android 12+ lets an app update itself without asking again, once the user
+     * has allowed it to install apps. Android may still ask; [InstallResultReceiver]
+     * then shows its dialog. False when this way is not possible. Blocking.
+     */
+    fun installWithoutPrompt(context: Context, apk: File): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !canInstall(context)) return false
+        val installer = context.packageManager.packageInstaller
+        var id = -1
+        return try {
+            val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+            params.setAppPackageName(context.packageName)
+            params.setSize(apk.length())
+            params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+            id = installer.createSession(params)
+            installer.openSession(id).use { session ->
+                session.openWrite("base.apk", 0, apk.length()).use { out ->
+                    apk.inputStream().use { it.copyTo(out) }
+                    session.fsync(out)
+                }
+                // Mutable: Android adds the result to this intent.
+                val result = PendingIntent.getBroadcast(
+                    context, id, Intent(context, InstallResultReceiver::class.java),
+                    PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                )
+                session.commit(result.intentSender)
+            }
+            true
+        } catch (e: Exception) {
+            Log.w("ApkInstaller", "cannot install without the prompt", e)
+            try {
+                if (id >= 0) installer.abandonSession(id)
+            } catch (_: Exception) {
+            }
+            false
+        }
+    }
 
     /** Opens the system installer for [apk]. Returns false if no installer could be launched. */
     fun install(context: Context, apk: File): Boolean {

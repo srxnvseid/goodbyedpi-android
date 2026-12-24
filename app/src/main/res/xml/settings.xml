@@ -91,6 +91,15 @@
 
         <SwitchPreferenceCompat
             android:defaultValue="true"
+            android:dependency="auto_update_check"
+            android:key="auto_download"
+            android:summary="@string/pref_auto_download_summary"
+            android:title="@string/pref_auto_download"
+            app:iconSpaceReserved="false"
+            app:singleLineTitle="false" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
             android:key="announcements"
             android:summary="@string/pref_news_summary"
             android:title="@string/pref_news"

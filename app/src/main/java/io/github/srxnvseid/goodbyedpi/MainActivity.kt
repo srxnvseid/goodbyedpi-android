@@ -120,7 +120,7 @@ class MainActivity : AppCompatActivity() {
 
     /** The background probe found a release while this screen is open. */
     private val updateListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == UpdatePrefs.KEY_LATEST_TAG) {
+        if (key == UpdatePrefs.KEY_LATEST_TAG || key == UpdatePrefs.KEY_READY_TAG) {
             runOnUiThread { if (!isFinishing && !isDestroyed) renderUpdateState() }
         }
     }
@@ -167,6 +167,8 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.settingsButton).setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
+        findViewById<View>(R.id.reportButton).setOnClickListener { openUrl(this, Links.ISSUES) }
+        findViewById<View>(R.id.shareButton).setOnClickListener { shareApp(this) }
         footerText.setOnClickListener { openUpdates(autoDownload = false) }
         findViewById<View>(R.id.updateBannerUpdate).setOnClickListener { openUpdates(autoDownload = true) }
         findViewById<View>(R.id.updateBannerLater).setOnClickListener { dismissBanner() }
@@ -179,6 +181,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         UpdateScheduler.sync(this)
+        showInstalledNotice()
         lastServiceState = DpiVpnService.currentState
         render(animate = false)
         updatePrivateDnsBanner()
@@ -347,8 +350,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateSubtitle() {
-        statusSubtitle.text = when (displayState(DpiVpnService.currentState, pendingStart)) {
-            VpnState.ON -> {
+        val state = displayState(DpiVpnService.currentState, pendingStart)
+        val offline = state == VpnState.ON && DpiVpnService.isOffline
+        statusSubtitle.setTextColor(
+            ContextCompat.getColor(this, if (offline) R.color.warning_text else R.color.text_secondary)
+        )
+        statusSubtitle.text = when (state) {
+            VpnState.ON -> if (offline) getString(R.string.subtitle_offline) else {
                 val since = DpiVpnService.startedAtMs
                 val elapsed = if (since > 0) System.currentTimeMillis() - since else 0L
                 val fmt = if (DpiVpnService.fakeState.isCompatibilityMode) {
@@ -377,13 +385,14 @@ class MainActivity : AppCompatActivity() {
         // Once the banner is put away, the footer keeps the update in reach.
         val footerUpdate = hasUpdate && !showBanner
         footerText.text =
-            if (footerUpdate) getString(R.string.update_ready_format, latest)
+            if (footerUpdate) updateTitle(prefs, latest)
             else getString(R.string.footer_format, current)
         footerText.setTextColor(ContextCompat.getColor(this, if (footerUpdate) R.color.accent else R.color.text_muted))
 
         if (showBanner) {
-            updateBannerTitle.text = getString(R.string.update_ready_format, latest)
-            updateBannerSummary.text = prefs.latestSummary ?: getString(R.string.update_notif_body_default)
+            updateBannerTitle.text = updateTitle(prefs, latest)
+            updateBannerSummary.text = updateSummary(prefs, latest)
+            findViewById<TextView>(R.id.updateBannerUpdate).setText(updateAction(prefs, latest))
             if (updateBanner.visibility != View.VISIBLE) {
                 updateBanner.alpha = 0f
                 updateBanner.visibility = View.VISIBLE
@@ -396,7 +405,39 @@ class MainActivity : AppCompatActivity() {
         showAnnouncement()
     }
 
-    /** For phones where the "Update ready" notification cannot be shown. */
+    /** "Updated to v0.7.0" for phones where the notification cannot be shown. */
+    private fun showInstalledNotice() {
+        val prefs = UpdatePrefs(this)
+        val version = appVersionName(this)
+        if (prefs.seenVersion == null) prefs.seenVersion = version
+        if (!prefs.installedNotice) return
+        prefs.installedNotice = false
+        val tag = "v$version"
+        MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.updated_title, tag))
+            .setPositiveButton(R.string.updated_whats_new) { _, _ ->
+                startActivity(
+                    Intent(this, UpdatesActivity::class.java).putExtra(UpdatesActivity.EXTRA_HIGHLIGHT_TAG, tag)
+                )
+            }
+            .setNegativeButton(R.string.close, null)
+            .show()
+    }
+
+    private fun isDownloaded(prefs: UpdatePrefs, tag: String?) = tag != null && tag == prefs.readyTag
+
+    private fun updateTitle(prefs: UpdatePrefs, tag: String?): String = getString(
+        if (isDownloaded(prefs, tag)) R.string.update_ready_format else R.string.update_available_format, tag
+    )
+
+    private fun updateSummary(prefs: UpdatePrefs, tag: String?): String = prefs.latestSummary ?: getString(
+        if (isDownloaded(prefs, tag)) R.string.update_downloaded else R.string.update_notif_body_default
+    )
+
+    private fun updateAction(prefs: UpdatePrefs, tag: String?): Int =
+        if (isDownloaded(prefs, tag)) R.string.update_action_install else R.string.update_action_update
+
+    /** For phones where the update notification cannot be shown. */
     private fun showInAppNotice(prefs: UpdatePrefs, latest: String?, current: String) {
         val now = System.currentTimeMillis()
         if (latest == null || !UpdatePolicy.shouldShowInApp(
@@ -406,9 +447,9 @@ class MainActivity : AppCompatActivity() {
         ) return
         prefs.saveInAppNotice(latest, now)
         MaterialAlertDialogBuilder(this)
-            .setTitle(getString(R.string.update_ready_format, latest))
-            .setMessage(prefs.latestSummary ?: getString(R.string.update_notif_body_default))
-            .setPositiveButton(R.string.update_action_update) { _, _ -> openUpdates(autoDownload = true) }
+            .setTitle(updateTitle(prefs, latest))
+            .setMessage(updateSummary(prefs, latest))
+            .setPositiveButton(updateAction(prefs, latest)) { _, _ -> openUpdates(autoDownload = true) }
             .setNegativeButton(R.string.update_later, null)
             .show()
     }

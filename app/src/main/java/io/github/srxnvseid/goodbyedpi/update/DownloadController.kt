@@ -41,7 +41,6 @@ object DownloadController {
     fun start(context: Context, release: ReleaseInfo, purpose: Purpose): Boolean {
         if (isRunning) return false
         val apk = ReleaseSelector.selectApkAsset(release.assets, UpdateChecker.supportedAbis()) ?: return false
-        val checksums = ReleaseSelector.findChecksumAsset(release.assets)
         val app = context.applicationContext
         val cancel = AtomicBoolean(false)
         cancelFlag = cancel
@@ -50,8 +49,7 @@ object DownloadController {
         state = initial
         listener?.invoke(initial)
         Thread({
-            val downloader = ApkDownloader(app, UpdateChecker.userAgent(app))
-            val result = downloader.download(apk, checksums, cancel) { read, total ->
+            val result = UpdateChecker.download(app, release, apk, cancel) { read, total ->
                 if (!cancel.get()) post(State.Running(release.tag, purpose, read, total))
             }
             when (result) {

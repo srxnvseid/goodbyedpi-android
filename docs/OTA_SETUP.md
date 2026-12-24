@@ -6,8 +6,8 @@
 
 The app updates itself from **GitHub Releases** of
 `srxnvseid/goodbyedpi-android`. Publishing a release is: tag → push → CI builds,
-signs, checksums and publishes → phones see it within ~12 hours (or at once
-via *Updates → Check now*).
+signs, checksums and publishes → phones see it within about 5 minutes with
+protection on, 15 or more without it (or at once via *Updates → Check now*).
 
 ## 1. Create a release keystore (once)
 
@@ -112,9 +112,18 @@ In the app:
   switch on.
 - **ABI**: walks `Build.SUPPORTED_ABIS` in order (`arm64-v8a` →
   `armeabi-v7a` → `x86_64`), then `-universal.apk`, then a single `.apk`.
-- **Verify**: downloads into `cache/updates/`, hashes while streaming, and
-  deletes the file on a SHA-256 mismatch.
-- **Install**: `FileProvider` + system installer. On Android 8+ the user is
+- **Download**: 8 parts at once into `cache/updates/`, because GitHub can be
+  slow per connection. A dropped part continues where it stopped; one plain
+  download is used if the server does not support ranges.
+- **Background download**: a timed check that finds a new version downloads it
+  before notifying (`UpdateChecker.check`). Skipped when *Download updates
+  automatically* is off, while roaming, and on metered networks with Data Saver
+  on. A verified APK keeps its hash in `<name>.apk.sha256`, so installing it
+  later needs no second download.
+- **Verify**: hashes the finished file and deletes it on a SHA-256 mismatch.
+- **Install**: on Android 12+ a `PackageInstaller` session without user action
+  (`UPDATE_PACKAGES_WITHOUT_USER_ACTION`); Android may still ask. Otherwise, or if
+  the session cannot start, `FileProvider` + system installer. On Android 8+ the user is
   sent to *Install unknown apps* once and the install resumes on return.
 - **Blocked networks**: while protection is on, update traffic is routed
   through the local bypass engine (the app itself is excluded from the VPN),
@@ -128,9 +137,15 @@ In the app:
   Android may delay background jobs in deep sleep (Doze); with protection on,
   the notification normally arrives within ~5 minutes of publishing.
   Turning *Check for updates automatically* off cancels all of this.
+- **After the update**: `BootReceiver` gets `MY_PACKAGE_REPLACED`, shows *Updated to
+  vX* and starts protection again if it was on. The version being replaced must
+  already be v0.7.0 or newer for protection to come back.
+- **Retry**: a failed or skipped background download is tried again after 30
+  minutes.
 - **Notification**: once per new tag (`last_notified_tag`), only if
-  notifications are allowed. Tapping opens Updates; the **Update** action starts
-  the download. The home banner can be dismissed per tag.
+  notifications are allowed. *Ready to install* when the APK is downloaded: a tap
+  opens the installer. Otherwise *Update available*: a tap opens Updates and the
+  **Update** action starts the download. The home banner can be dismissed per tag.
 - **Older versions**: Android refuses lower versionCodes. The app downloads
   the chosen APK to `Downloads/GoodbyeDPI/`, then opens the uninstall screen;
   the user installs the saved file afterwards.
@@ -147,7 +162,8 @@ In the app:
    and nothing is installed.
 4. **Notification**: clear app data for the `updates` prefs or run
    `adb shell cmd jobscheduler run -f io.github.srxnvseid.goodbyedpi 1001`;
-   expect one notification per tag. Tap → Updates; *Update* → download.
+   expect one *Ready to install* notification per tag. Tap → installer. With
+   *Download updates automatically* off: *Update available*, tap → Updates.
 5. **Downgrade**: on the newest version tap *Switch to v0.1.x* → file appears in
    `Downloads/GoodbyeDPI/`, then the uninstall screen opens.
 6. **Signature mismatch**: install a debug build, then try *Update* to a

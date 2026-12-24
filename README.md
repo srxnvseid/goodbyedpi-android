@@ -21,7 +21,7 @@ By **[@srxnvseid](https://github.com/srxnvseid)** (Said Sarukhanov · [GitHub](h
 
 ## Install
 
-1. Download **`GoodbyeDPI-v0.6.1-universal.apk`** from [Releases](https://github.com/srxnvseid/goodbyedpi-android/releases) (works on any Android 7.0+ phone; or pick `arm64-v8a` for a smaller file).
+1. Download **`GoodbyeDPI-v0.7.0-universal.apk`** from [Releases](https://github.com/srxnvseid/goodbyedpi-android/releases) (works on any Android 7.0+ phone; or pick `arm64-v8a` for a smaller file).
 2. Open the APK and install it (allow installing from unknown sources if prompted).
 
 ## How to use
@@ -42,7 +42,7 @@ If Android's **Private DNS** is set to a custom hostname, Android bypasses the a
 
 ## Updates
 
-The app updates itself from [GitHub Releases](https://github.com/srxnvseid/goodbyedpi-android/releases): it notices a new release within minutes while protection is on (every 15 minutes otherwise), shows an **Update ready** banner and one notification per new version, verifies the download (SHA-256) and opens the Android installer. **Settings → Updates** lets you turn automatic checks off or include pre-releases; **Updates & Versions** lists every version so you can reinstall or switch back to an older one. Maintainers: see [docs/OTA_SETUP.md](docs/OTA_SETUP.md) and [docs/NOTIFICATIONS.md](docs/NOTIFICATIONS.md).
+The app updates itself from [GitHub Releases](https://github.com/srxnvseid/goodbyedpi-android/releases): it notices a new release within minutes while protection is on (every 15 minutes otherwise), downloads it in the background, verifies it (SHA-256) and shows one **Ready to install** notification; a tap installs it, on Android 12 and newer usually without another question. If protection was on, it comes back on after the update. **Settings → Updates** lets you turn automatic checks or downloads off, or include pre-releases; **Updates & Versions** lists every version so you can reinstall or switch back to an older one. Maintainers: see [docs/OTA_SETUP.md](docs/OTA_SETUP.md) and [docs/NOTIFICATIONS.md](docs/NOTIFICATIONS.md).
 
 The app can also show **messages from the developer**. It reads one public file on GitHub and sends nothing about you; turn it off in **Settings → Updates**.
 

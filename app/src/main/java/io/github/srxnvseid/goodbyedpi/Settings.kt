@@ -6,7 +6,7 @@ import androidx.preference.PreferenceManager
 
 class Settings(private val prefs: SharedPreferences) {
 
-    constructor(context: Context) : this(PreferenceManager.getDefaultSharedPreferences(context))
+    constructor(context: Context) : this(autoOnce(PreferenceManager.getDefaultSharedPreferences(context)))
 
     val autostart: Boolean
         get() = prefs.getBoolean(KEY_AUTOSTART, false)
@@ -29,6 +29,10 @@ class Settings(private val prefs: SharedPreferences) {
 
     val autoUpdateCheck: Boolean
         get() = prefs.getBoolean(KEY_AUTO_UPDATE_CHECK, true)
+
+    /** Fetch a new version in the background, so only the install is left. */
+    val autoDownload: Boolean
+        get() = prefs.getBoolean(KEY_AUTO_DOWNLOAD, true)
 
     val disorder: Boolean
         get() = prefs.getBoolean(KEY_DISORDER, LaptopConfig.DISORDER)
@@ -97,6 +101,16 @@ class Settings(private val prefs: SharedPreferences) {
         const val KEY_EXCLUDED_APPS = "excluded_apps"
         const val KEY_ANNOUNCEMENTS = "announcements"
         const val KEY_AUTO_UPDATE_CHECK = "auto_update_check"
+        const val KEY_AUTO_DOWNLOAD = "auto_download"
         const val KEY_INCLUDE_PRERELEASES = "include_prereleases"
+        private const val KEY_AUTO_ONCE = "auto_once"
+
+        /** v0.7.0 puts everyone on Auto, once. A mode chosen after that stays. */
+        private fun autoOnce(prefs: SharedPreferences): SharedPreferences {
+            if (!prefs.getBoolean(KEY_AUTO_ONCE, false)) {
+                prefs.edit().putString(KEY_BYPASS_MODE, BypassProfile.AUTO).putBoolean(KEY_AUTO_ONCE, true).apply()
+            }
+            return prefs
+        }
     }
 }
