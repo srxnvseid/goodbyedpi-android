@@ -54,7 +54,16 @@
     <string name="pref_prereleases_summary">Sınaq versiyalarını da təklif et (daha az stabil ola bilər)</string>
     <string name="pref_connection">Qoşulma</string>
     <string name="pref_bypass_mode">Keçid rejimi</string>
-    <string name="bypass_standard">Standart (tövsiyə olunur)</string>
+    <string name="bypass_auto">Avto (tövsiyə olunur)</string>
+    <string name="bypass_auto_desc">Bir neçə məşhur saytı açıb ən yaxşı işləyən rejimi tapır və hər şəbəkə üçün yadda saxlayır.</string>
+    <string name="pref_encrypted_dns">Şifrəli DNS</string>
+    <string name="pref_encrypted_dns_summary">Provayder hansı saytı axtardığınızı oxuya və ya saxtalaşdıra bilmir. Cloudflare və ya Google istifadə olunur. Onlar bloklanıbsa, aşağıdakı DNS serveri şifrəsiz işləyir. Qoruma növbəti dəfə açılanda işə düşür</string>
+    <string name="pref_diagnostics">Diaqnostika hesabatı</string>
+    <string name="pref_diagnostics_summary">Nəsə işləmədikdə: telefon, rejim və xətalar. Baxdığınız saytlar yazılmır. Paylaşmadan əvvəl mətni görürsünüz</string>
+    <string name="share">Paylaş</string>
+    <string name="copy">Kopyala</string>
+    <string name="engine_vary">dəyişən</string>
+    <string name="bypass_standard">Standart</string>
     <string name="bypass_fast">Sürətli</string>
     <string name="bypass_alternative">Alternativ</string>
     <string name="bypass_classic">Klassik (v0.1)</string>
@@ -64,7 +73,7 @@
     <string name="bypass_alternative_desc">Axtarış tətbiqi, video və ya bəzi saytlar Standart rejimdə açılmırsa sınayın.</string>
     <string name="bypass_classic_desc">v0.1-dəki kimi işləyir (kompüterdəki GoodbyeDPI -9).</string>
     <string name="bypass_custom_desc">Aşağıdakı Əlavə ayarları istifadə edir.</string>
-    <string name="pref_dns">DNS serveri</string>
+    <string name="pref_dns">Ehtiyat DNS serveri</string>
     <string name="pref_dns_summary_format">%1$s · %2$s. Bəzi saytlar ümumiyyətlə tapılmırsa başqasını sınayın.</string>
     <string name="dns_yandex">Yandex</string>
     <string name="dns_quad9">Quad9</string>
@@ -149,6 +158,7 @@
     <string name="uninstall_current">Hazırkı versiyanı sil</string>
 
     <string-array name="bypass_mode_entries">
+        <item>@string/bypass_auto</item>
         <item>@string/bypass_standard</item>
         <item>@string/bypass_fast</item>
         <item>@string/bypass_alternative</item>
@@ -166,6 +176,7 @@
         <item>opendns</item>
     </string-array>
     <string-array name="bypass_mode_values" translatable="false">
+        <item>auto</item>
         <item>standard</item>
         <item>fast</item>
         <item>alternative</item>

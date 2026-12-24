@@ -4,17 +4,17 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- "G" for GoodbyeDPI; the dot is a packet that got out. -->
+    <!-- "G" for GoodbyeDPI; its bar is an arrow leaving. Colours shared with Saygac and Seyf. -->
     <path
-        android:pathData="M61.06,42.65A17.6,17.6 0 1,0 65.2,54H52.44"
-        android:strokeWidth="7.39"
-        android:strokeColor="#34D399"
+        android:pathData="M66.81,36.31A21.96,21.96 0 1,0 66.81,71.69"
+        android:strokeWidth="6.1"
+        android:strokeColor="#A99BFF"
         android:strokeLineCap="round"
         android:strokeLineJoin="round" />
     <path
-        android:pathData="M77.08,54h0.01"
-        android:strokeWidth="7.39"
-        android:strokeColor="#F1F5F9"
+        android:pathData="M50.34,54H74.74M67.42,46.07L75.35,54L67.42,61.93"
+        android:strokeWidth="4.88"
+        android:strokeColor="#F3F0FF"
         android:strokeLineCap="round"
         android:strokeLineJoin="round" />
 </vector>

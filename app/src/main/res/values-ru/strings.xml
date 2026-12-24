@@ -44,7 +44,16 @@
     <string name="pref_prereleases_summary">Предлагать также тестовые сборки (могут быть менее стабильны)</string>
     <string name="pref_connection">Подключение</string>
     <string name="pref_bypass_mode">Режим обхода</string>
-    <string name="bypass_standard">Стандартный (рекомендуется)</string>
+    <string name="bypass_auto">Авто (рекомендуется)</string>
+    <string name="bypass_auto_desc">Открывает несколько известных сайтов, находит лучший режим и запоминает его для каждой сети.</string>
+    <string name="pref_encrypted_dns">Шифрованный DNS</string>
+    <string name="pref_encrypted_dns_summary">Провайдер не может прочитать или подменить запросы сайтов. Используется Cloudflare или Google. Если они заблокированы, работает DNS-сервер ниже, без шифрования. Сработает при следующем включении защиты</string>
+    <string name="pref_diagnostics">Отчёт для диагностики</string>
+    <string name="pref_diagnostics_summary">Если что-то не работает: телефон, режим и ошибки. Без истории сайтов. Вы видите текст до отправки</string>
+    <string name="share">Поделиться</string>
+    <string name="copy">Копировать</string>
+    <string name="engine_vary">меняется</string>
+    <string name="bypass_standard">Стандартный</string>
     <string name="bypass_fast">Быстрый</string>
     <string name="bypass_alternative">Альтернативный</string>
     <string name="bypass_classic">Классический (v0.1)</string>
@@ -54,7 +63,7 @@
     <string name="bypass_alternative_desc">Попробуйте, если приложение поиска, видео или некоторые сайты не открываются в Стандартном режиме.</string>
     <string name="bypass_classic_desc">Работает как v0.1 (GoodbyeDPI -9 на компьютере).</string>
     <string name="bypass_custom_desc">Использует значения из раздела «Дополнительно».</string>
-    <string name="pref_dns">DNS-сервер</string>
+    <string name="pref_dns">Запасной DNS-сервер</string>
     <string name="pref_dns_summary_format">%1$s · %2$s. Попробуйте другой, если некоторые сайты вообще не находятся.</string>
     <string name="dns_yandex">Яндекс</string>
     <string name="dns_quad9">Quad9</string>
@@ -139,6 +148,7 @@
     <string name="uninstall_current">Удалить текущую версию</string>
 
     <string-array name="bypass_mode_entries">
+        <item>@string/bypass_auto</item>
         <item>@string/bypass_standard</item>
         <item>@string/bypass_fast</item>
         <item>@string/bypass_alternative</item>

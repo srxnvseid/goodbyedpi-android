@@ -31,12 +31,19 @@
         app:iconSpaceReserved="false">
 
         <ListPreference
-            android:defaultValue="standard"
+            android:defaultValue="auto"
             android:dialogTitle="@string/pref_bypass_mode"
             android:entries="@array/bypass_mode_entries"
             android:entryValues="@array/bypass_mode_values"
             android:key="bypass_mode"
             android:title="@string/pref_bypass_mode"
+            app:iconSpaceReserved="false" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="encrypted_dns"
+            android:summary="@string/pref_encrypted_dns_summary"
+            android:title="@string/pref_encrypted_dns"
             app:iconSpaceReserved="false" />
 
         <ListPreference
@@ -83,6 +90,12 @@
     <PreferenceCategory
         android:title="@string/pref_advanced"
         app:iconSpaceReserved="false">
+
+        <Preference
+            android:key="diagnostics"
+            android:summary="@string/pref_diagnostics_summary"
+            android:title="@string/pref_diagnostics"
+            app:iconSpaceReserved="false" />
 
         <Preference
             android:key="engine_info"

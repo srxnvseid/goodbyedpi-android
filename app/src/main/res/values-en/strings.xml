@@ -44,7 +44,16 @@
     <string name="pref_prereleases_summary">Also offer test builds (may be less stable)</string>
     <string name="pref_connection">Connection</string>
     <string name="pref_bypass_mode">Bypass mode</string>
-    <string name="bypass_standard">Standard (recommended)</string>
+    <string name="bypass_auto">Auto (recommended)</string>
+    <string name="bypass_auto_desc">Opens a few well-known sites to find the mode that works best, and remembers it for each network.</string>
+    <string name="pref_encrypted_dns">Encrypted DNS</string>
+    <string name="pref_encrypted_dns_summary">Your provider can\'t read or fake site lookups. Uses Cloudflare or Google. If they are blocked, the DNS server below is used, without encryption. Applies the next time protection is turned on</string>
+    <string name="pref_diagnostics">Diagnostic report</string>
+    <string name="pref_diagnostics_summary">For when something does not work: phone, mode and errors. No browsing history. You see it before sharing</string>
+    <string name="share">Share</string>
+    <string name="copy">Copy</string>
+    <string name="engine_vary">varied</string>
+    <string name="bypass_standard">Standard</string>
     <string name="bypass_fast">Fast</string>
     <string name="bypass_alternative">Alternative</string>
     <string name="bypass_classic">Classic (v0.1)</string>
@@ -54,7 +63,7 @@
     <string name="bypass_alternative_desc">Try this if the search app, video or some sites don\'t open with Standard.</string>
     <string name="bypass_classic_desc">Works exactly like v0.1 (GoodbyeDPI -9 on a computer).</string>
     <string name="bypass_custom_desc">Uses the Advanced values below.</string>
-    <string name="pref_dns">DNS server</string>
+    <string name="pref_dns">Backup DNS server</string>
     <string name="pref_dns_summary_format">%1$s · %2$s. Try another one if some sites can\'t be found at all.</string>
     <string name="dns_yandex">Yandex</string>
     <string name="dns_quad9">Quad9</string>
@@ -139,6 +148,7 @@
     <string name="uninstall_current">Uninstall current version</string>
 
     <string-array name="bypass_mode_entries">
+        <item>@string/bypass_auto</item>
         <item>@string/bypass_standard</item>
         <item>@string/bypass_fast</item>
         <item>@string/bypass_alternative</item>

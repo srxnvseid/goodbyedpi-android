@@ -19,19 +19,11 @@
         android:minHeight="56dp"
         android:orientation="horizontal">
 
-        <FrameLayout
+        <ImageView
             android:layout_width="40dp"
             android:layout_height="40dp"
-            android:background="@drawable/bg_brand_badge">
-
-            <ImageView
-                android:layout_width="22dp"
-                android:layout_height="22dp"
-                android:layout_gravity="center"
-                android:importantForAccessibility="no"
-                android:src="@drawable/ic_mark"
-                app:tint="@color/accent" />
-        </FrameLayout>
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_logo" />
 
         <LinearLayout
             android:layout_width="0dp"
