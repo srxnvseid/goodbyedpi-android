@@ -2,6 +2,22 @@
 
 Full notes for each version: [Releases](https://github.com/srxnvseid/goodbyedpi-android/releases).
 
+## 0.5.0 - 2026-12-24
+
+### Fixed
+- Apps felt slow with protection on (Wolt, real.az and others with distant servers): every new connection waited for a resend. Auto mode now prefers the way without a wait, and in the modes with the decoy the wait is about half as long.
+- A server that refuses the changed handshake is tried again at once in another way, without the app noticing.
+
+### Added
+- Encrypted DNS, on by default. Plain DNS is used when the network blocks it.
+- Auto mode, the new default: finds the working mode for each network and remembers it.
+- A new check when the phone moves between Wi-Fi and mobile data.
+- Varied decoys and split points, different on every connection.
+- Settings → Advanced → Diagnostic report, without browsing history.
+
+### Changed
+- New logo in the style of Saygac and Seyf.
+
 ## 0.4.0 - 2026-12-24
 
 ### Fixed

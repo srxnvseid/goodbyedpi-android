@@ -12,15 +12,16 @@ By **[@srxnvseid](https://github.com/srxnvseid)** (Said Sarukhanov · [GitHub](h
 
 ## What it does
 
-- Hides the site name from filters by splitting the first packet of each connection, with a decoy packet where the phone supports it.
+- Hides the site name from filters by splitting the first packet of each connection, with a decoy packet where it is needed. The pattern changes on every connection.
+- Finds the mode that works on each network, remembers it, and checks again when you switch between Wi-Fi and mobile data.
 - Leaves game, voice and chat servers on the simpler v0.1 connection, and falls back to it for servers that refuse the new one.
 - Refuses QUIC (UDP port 443) so browsers and YouTube use normal HTTPS, which can be unblocked.
-- Sends DNS to Yandex, Quad9 or OpenDNS on ports that networks rarely intercept, with backup servers.
+- Encrypts DNS lookups so the provider cannot read or fake them. If the network blocks that, it uses Yandex, Quad9 or OpenDNS on ports that networks rarely intercept, with backup servers.
 - Runs completely locally on your phone using Android's `VpnService` — your traffic is never routed through a third-party VPN server.
 
 ## Install
 
-1. Download **`GoodbyeDPI-v0.4.0-universal.apk`** from [Releases](https://github.com/srxnvseid/goodbyedpi-android/releases) (works on any Android 7.0+ phone; or pick `arm64-v8a` for a smaller file).
+1. Download **`GoodbyeDPI-v0.5.0-universal.apk`** from [Releases](https://github.com/srxnvseid/goodbyedpi-android/releases) (works on any Android 7.0+ phone; or pick `arm64-v8a` for a smaller file).
 2. Open the APK and install it (allow installing from unknown sources if prompted).
 
 ## How to use
@@ -32,7 +33,7 @@ By **[@srxnvseid](https://github.com/srxnvseid)** (Said Sarukhanov · [GitHub](h
 
 ## Private DNS note
 
-If Android's **Private DNS** is set to a custom hostname, Android bypasses the app's Yandex DNS redirect and a warning appears at the bottom of the main screen. Tap the warning (or open Android Settings → Network & internet → Private DNS) and switch it to **Off** or **Automatic**.
+If Android's **Private DNS** is set to a custom hostname, Android bypasses the app's own DNS and a warning appears at the bottom of the main screen. Tap the warning (or open Android Settings → Network & internet → Private DNS) and switch it to **Off** or **Automatic**.
 
 ## Start on boot and Always-on VPN
 
@@ -60,7 +61,8 @@ If pages still don't open, pick **Alternative** or **Fast** below and turn prote
 
 First try another **Settings → Connection → Bypass mode**, then turn protection OFF and back ON:
 
-- **Standard** (default) — cuts the first packet inside the site name, splits the encrypted handshake into two records inside the site name, sends the first part out of order, plus the decoy packet from desktop `-9`.
+- **Auto** (default, recommended) — opens eight well-known sites (YouTube, Discord, Instagram, X, Facebook, TikTok, Google, Wikipedia) to find the mode below that works on this network, and remembers it. It prefers Fast, because nothing waits there.
+- **Standard** — cuts the first packet inside the site name, splits the encrypted handshake into two records inside the site name, sends the first part out of order, plus the decoy packet from desktop `-9`.
 - **Fast** — the two site-name splits only; nothing waits for a resend, so pages start sooner with the least packet loss.
 - **Alternative** — Standard without the decoy; try it when the Google app, video or some sites still fail.
 - **Classic** — exactly what v0.1 did (desktop `-9`).
@@ -73,6 +75,12 @@ With **Custom** selected, open **Settings → Advanced**, adjust a value, then t
 - **Fake packet TTL**: default `8`. Try `5` or `6`, or turn Fake packet off if a nearby site fails.
 - **Split position**: default `2` (used when Fake packet is off or unsupported by the kernel). Try `1`.
 - **Fake packet**: turn off to test split and disorder on its own.
+
+## If an app is slow or something does not work
+
+Use **Auto** or **Fast**: the other modes add a wait to every new connection, which you notice in apps whose servers are far away. You can also add the app to **Apps without protection**.
+
+To report a problem, open **Settings → Advanced → Diagnostic report**, read it, tap **Share** and add it to an [issue](https://github.com/srxnvseid/goodbyedpi-android/issues). It lists the phone, mode and errors, and no sites or apps.
 
 ## Build from source (Open Source)
 

@@ -7,3 +7,4 @@ Running log of changes to GoodbyeDPI Android, one note per release
 - [[changelog/2026-12-13 v0.2.1]]
 - [[changelog/2026-12-13 v0.3.0]]
 - [[changelog/2026-12-24 v0.4.0]]
+- [[changelog/2026-12-24 v0.5.0]]

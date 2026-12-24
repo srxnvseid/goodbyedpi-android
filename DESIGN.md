@@ -32,10 +32,12 @@ Rules:
 
 ## Logo
 
-A single-line **G** with one dot leaving it: the packet that got out. Emerald
-`accent` ring, `text_primary` dot, flat `surface_base` background; no gradients,
-shields or bolts. Sources: `drawable/ic_launcher_*.xml`, `drawable/ic_mark.xml`
-(notification, tile, header; one colour) and `docs/images/logo.svg`.
+A **G** whose crossbar is an arrow leaving it: the packet that got out. Drawn like
+its siblings Saygac and Seyf: 64-unit tile, `#1d1b2e` background with radius 13,
+`#a99bff` main stroke, `#f3f0ff` detail. No gradients, shields or bolts. The app
+itself stays emerald. Sources: `drawable/ic_launcher_*.xml`, `drawable/ic_logo.xml`
+(header), `drawable/ic_mark.xml` (notification, tile; one colour) and
+`docs/images/logo.svg`.
 
 ## Typography
 
@@ -88,7 +90,7 @@ live in **Settings → Advanced → Current technical setup**, not on the home s
   the UI shows `STARTING` immediately after a tap.
 
 ### Header
-Brand badge + `GoodbyeDPI` + tappable `@srxnvseid` on the left; version pill
+Logo tile + `GoodbyeDPI` + tappable `@srxnvseid` on the left; version pill
 and settings button on the right. When an update is ready the pill turns
 emerald with a dot and shows the new tag. Tapping it opens Updates.
 

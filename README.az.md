@@ -12,15 +12,16 @@ Müəllif: **[@srxnvseid](https://github.com/srxnvseid)** (Said Sarukhanov · [G
 
 ## Nə edir
 
-- İlk TLS/HTTP bağlantısını bölür və ardıcıllığı dəyişir (`-9` rejimi).
-- Provayderin DPI bloklamasını aşmaq üçün az TTL-li saxta paket göndərir.
+- Hər bağlantının ilk paketini bölür ki, filtr saytın adını görməsin. Bölmə yeri hər dəfə dəyişir.
+- Hər şəbəkə üçün işləyən rejimi tapır, yadda saxlayır və Wi-Fi ilə mobil internet arasında keçəndə yenidən yoxlayır.
+- Lazım olanda serverə çatmayan saxta paket göndərir.
 - QUIC trafikini (UDP 443) bağlayır ki, YouTube və brauzerlər adi TCP bağlantısı ilə işləsin.
-- DNS sorğularını 1253 portundan Yandex DNS-ə (`77.88.8.8` və `2a02:6b8::feed:0ff`) yönləndirir.
+- DNS sorğularını şifrələyir ki, provayder onları oxuya və ya dəyişə bilməsin. Şəbəkə bunu bloklayırsa, Yandex, Quad9 və ya OpenDNS istifadə olunur.
 - Bütün trafik telefonun özündə yerli `VpnService` vasitəsilə emal olunur — kənar VPN serverinə göndərilmir.
 
 ## Quraşdırma
 
-1. [Releases](https://github.com/srxnvseid/goodbyedpi-android/releases) bölməsindən **`GoodbyeDPI-v0.4.0-universal.apk`** faylını yükləyin (bütün telefonlarda işləyir; daha kiçik fayl üçün `arm64-v8a` seçə bilərsiniz).
+1. [Releases](https://github.com/srxnvseid/goodbyedpi-android/releases) bölməsindən **`GoodbyeDPI-v0.5.0-universal.apk`** faylını yükləyin (bütün telefonlarda işləyir; daha kiçik fayl üçün `arm64-v8a` seçə bilərsiniz).
 2. Faylı açıb quraşdırın (lazım gələrsə naməlum mənbələrdən quraşdırmaya icazə verin).
 
 ## İstifadə qaydası
@@ -32,7 +33,7 @@ Müəllif: **[@srxnvseid](https://github.com/srxnvseid)** (Said Sarukhanov · [G
 
 ## Şəxsi DNS (Private DNS) qeydi
 
-Android ayarlarında **Şəxsi DNS** konkret ünvana qoşuludursa, sistem tətbiqin Yandex DNS yönləndirməsini istifadə etmir və əsas ekranda xəbərdarlıq görünür. Xəbərdarlığa toxunun (və ya Android Ayarlar → Şəbəkə və internet → Şəxsi DNS) və **Bağlı** və ya **Avtomatik** seçin.
+Android ayarlarında **Şəxsi DNS** konkret ünvana qoşuludursa, sistem tətbiqin öz DNS-ini istifadə etmir və əsas ekranda xəbərdarlıq görünür. Xəbərdarlığa toxunun (və ya Android Ayarlar → Şəbəkə və internet → Şəxsi DNS) və **Bağlı** və ya **Avtomatik** seçin.
 
 ## Telefon açılanda işə salma və Həmişə açıq VPN
 
@@ -48,6 +49,8 @@ v0.3.0-dan tətbiq bu problemi özü həll edir:
 
 Yenə açılmırsa, **Ayarlar → Bağlantı → Keçid rejimi** bölməsində **Alternativ** və ya **Sürətli** seçin.
 
+Standart seçim **Avto**-dur: səkkiz məşhur saytı (YouTube, Discord, Instagram, X, Facebook, TikTok, Google, Wikipedia) açıb bu şəbəkədə işləyən rejimi tapır.
+
 ## Oyun qoşulmursa
 
 **Ayarlar → Qoşulma → Qorumasız tətbiqlər**. Oyunu seçin, qorumanı söndürüb yenidən yandırın. Oyun birbaşa, öz adi pinqi ilə qoşulacaq. Oyunun özü ölkənizdə bloklanıbsa, onu siyahıya əlavə etməyin. v0.1.0 birbaşa yenilənmir (imza açarı fərqlidir): əvvəlcə onu bir dəfə silin.
@@ -59,6 +62,12 @@ Tətbiqin **Ayarlar → Əlavə** bölməsində bu dəyərləri dəyişin, sonra
 - **Saxta paket TTL**: standart `8`. Sayt açılmırsa `5` və ya `6` yoxlayın, ya da saxta paketi söndürün.
 - **Bölmə mövqeyi**: standart `2` (saxta paket bağlı olduqda tətbiq edilir). Lazım gələrsə `1` yoxlayın.
 - **Saxta paket**: yalnız bölmə və ardıcıllıq dəyişməsini yoxlamaq üçün söndürə bilərsiniz.
+
+## Tətbiq yavaşdırsa və ya nəsə işləmirsə
+
+**Avto** və ya **Sürətli** rejimini seçin: digər rejimlər hər yeni bağlantıya gözləmə əlavə edir və bu, serveri uzaqda olan tətbiqlərdə hiss olunur. Tətbiqi **Qorumasız tətbiqlər** siyahısına da əlavə edə bilərsiniz.
+
+Problemi bildirmək üçün **Ayarlar → Əlavə** bölməsində diaqnostika hesabatını açın, oxuyun, paylaşın və [issue](https://github.com/srxnvseid/goodbyedpi-android/issues) yazısına əlavə edin. Orada telefon, rejim və xətalar var, sayt və tətbiq adları yoxdur.
 
 ## Mənbə kodundan yığma (Open Source)
 
