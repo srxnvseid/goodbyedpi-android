@@ -67,4 +67,14 @@ class BypassAndUiTest {
         assertFalse(hasUsableIpv6(listOf(v4, ula, linkLocal), true))
         assertFalse(hasUsableIpv6(listOf(v4), true))
     }
+
+    @Test
+    fun normalizes_language_codes() {
+        assertEquals("az", normalizeLanguageCode("az"))
+        assertEquals("az", normalizeLanguageCode("az-AZ"))
+        assertEquals("en", normalizeLanguageCode("en-US"))
+        assertEquals("ru", normalizeLanguageCode("ru_RU"))
+        assertEquals("az", normalizeLanguageCode("tr"))
+        assertEquals("az", normalizeLanguageCode(null))
+    }
 }

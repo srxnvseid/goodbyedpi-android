@@ -13,6 +13,7 @@ import androidx.core.app.NotificationManagerCompat
 import io.github.srxnvseid.goodbyedpi.MainActivity
 import io.github.srxnvseid.goodbyedpi.R
 import io.github.srxnvseid.goodbyedpi.Settings
+import io.github.srxnvseid.goodbyedpi.activeLanguageCode
 import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -92,7 +93,7 @@ object Announcements {
             return
         }
         prefs(app).edit().putString(KEY_JSON, json).apply()
-        val a = Announcement.parse(json, app.getString(R.string.language_code))
+        val a = Announcement.parse(json, activeLanguageCode(app))
         if (a == null) {
             NotificationManagerCompat.from(app).cancel(NOTIF_ID)
         } else if (a.shouldShow(prefs(app).getLong(KEY_SHOWN, 0L), System.currentTimeMillis()) && notify(app, a)) {
@@ -107,7 +108,7 @@ object Announcements {
     fun pendingInApp(context: Context): Announcement? {
         if (!Settings(context).announcements || canNotify(context)) return null
         val a = Announcement.parse(prefs(context).getString(KEY_JSON, null) ?: return null,
-            context.getString(R.string.language_code)) ?: return null
+            activeLanguageCode(context)) ?: return null
         return a.takeIf { it.shouldShow(prefs(context).getLong(KEY_SHOWN, 0L), System.currentTimeMillis()) }
     }
 

@@ -1,7 +1,9 @@
 package io.github.srxnvseid.goodbyedpi
 
 import android.app.Activity
+import android.content.Context
 import android.view.View
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -55,3 +57,18 @@ fun formatMegabytes(bytes: Long): String =
 /** Download progress in 0..1000 (0 when the total is unknown). */
 fun progressPermille(read: Long, total: Long): Int =
     if (total <= 0L) 0 else ((read.coerceAtLeast(0L) * 1000L) / total).toInt().coerceIn(0, 1000)
+
+/** Maps any locale tag ("en-US", "ru_RU", "az") to a supported app language. */
+fun normalizeLanguageCode(tag: String?): String {
+    val base = tag?.trim()?.lowercase(Locale.ROOT)?.substringBefore('-')?.substringBefore('_')
+    return when (base) {
+        "en", "ru", "az" -> base
+        else -> "az"
+    }
+}
+
+/** Active in-app language, honoring explicit per-app selection on Android 7–15. */
+fun activeLanguageCode(context: Context): String {
+    val appTag = AppCompatDelegate.getApplicationLocales().get(0)?.toLanguageTag()
+    return normalizeLanguageCode(appTag ?: context.getString(R.string.language_code))
+}

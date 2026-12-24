@@ -27,6 +27,7 @@
     <string name="update_notif_title">Доступно обновление: GoodbyeDPI %1$s</string>
     <string name="update_notif_body_default">Новая версия готова к загрузке и установке.</string>
     <string name="language_code">ru</string>
+    <string name="language_bar_desc">Язык приложения</string>
     <string name="news_channel_name">Новости</string>
     <string name="pref_news">Сообщения от автора приложения</string>
     <string name="pref_news_summary">Важные новости и уведомления. О вас ничего не отправляется</string>

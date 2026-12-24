@@ -9,6 +9,12 @@
     <string name="link_github_label" translatable="false">github.com/srxnvseid</string>
     <string name="link_linkedin_label" translatable="false">linkedin.com/in/srxnvseid</string>
     <string name="link_repo_label" translatable="false">github.com/srxnvseid/goodbyedpi-android</string>
+    <string name="lang_az" translatable="false">AZ</string>
+    <string name="lang_en" translatable="false">EN</string>
+    <string name="lang_ru" translatable="false">RU</string>
+    <string name="lang_az_name" translatable="false">Azərbaycan</string>
+    <string name="lang_en_name" translatable="false">English</string>
+    <string name="lang_ru_name" translatable="false">Русский</string>
 
     <string name="button_on">AÇIQ</string>
     <string name="button_off">BAĞLI</string>
@@ -28,7 +34,7 @@
     <string name="pref_qs_tile">Sürətli ayarlara əlavə et</string>
     <string name="pref_qs_tile_summary">Bildiriş panelindən bir toxunuşla aç və bağla</string>
     <string name="qs_tile_manual_title">Sürətli ayarlara əlavə etmək</string>
-    <string name="qs_tile_manual_message">1. Ekranın yuxarısından iki dəfə aşağı sürüşdürün.\n2. Qələm (Redaktə et) düyməsinə toxunun.\n3. GoodbyeDPI plitəsini yuxarıdakı siyahıya sürükləyin.</string>
+    <string name="qs_tile_manual_message">1. Ekranın yuxarısından iki dəfə aşağı sürüşdürün.\n2. Qələm (Redaktə et) düyməsinə toxunun.\n3. GoodbyeDPI düyməsini yuxarıdakı siyahıya sürükləyin.</string>
     <string name="settings_title">Ayarlar</string>
     <string name="back">Geri</string>
     <string name="update_later">Sonra</string>
@@ -37,8 +43,9 @@
     <string name="update_notif_title">Yeniləmə hazırdır: GoodbyeDPI %1$s</string>
     <string name="update_notif_body_default">Yeni versiyanı yükləyib quraşdıra bilərsiniz.</string>
     <string name="language_code">az</string>
+    <string name="language_bar_desc">Dil seçimi</string>
     <string name="news_channel_name">Xəbərlər</string>
-    <string name="pref_news">Tətbiqin müəllifindən mesajlar</string>
+    <string name="pref_news">Müəllifdən mesajlar</string>
     <string name="pref_news_summary">Vacib xəbərlər və bildirişlər. Haqqınızda heç nə göndərilmir</string>
     <string name="news_open">Aç</string>
     <string name="update_channel_name">Tətbiq yeniləmələri</string>
@@ -56,11 +63,11 @@
     <string name="pref_prereleases">Beta versiyaları da göstər</string>
     <string name="pref_prereleases_summary">Sınaq versiyalarını da təklif et (daha az stabil ola bilər)</string>
     <string name="pref_connection">Qoşulma</string>
-    <string name="pref_bypass_mode">Keçid rejimi</string>
+    <string name="pref_bypass_mode">Blokdan keçid rejimi</string>
     <string name="bypass_auto">Avto (tövsiyə olunur)</string>
     <string name="bypass_auto_desc">Bir neçə məşhur saytı açıb ən yaxşı işləyən rejimi tapır və hər şəbəkə üçün yadda saxlayır.</string>
     <string name="pref_encrypted_dns">Şifrəli DNS</string>
-    <string name="pref_encrypted_dns_summary">Provayder hansı saytı axtardığınızı oxuya və ya saxtalaşdıra bilmir. Cloudflare və ya Google istifadə olunur. Onlar bloklanıbsa, aşağıdakı DNS serveri şifrəsiz işləyir. Qoruma növbəti dəfə açılanda işə düşür</string>
+    <string name="pref_encrypted_dns_summary">Provayder hansı sayta girdiyinizi oxuya və ya dəyişdirə bilmir. Cloudflare və ya Google işlədilir; bloklanıbsa, aşağıdakı ehtiyat DNS istifadə olunur. Qorumanı yenidən açanda tətbiq olunur.</string>
     <string name="pref_diagnostics">Diaqnostika hesabatı</string>
     <string name="pref_diagnostics_summary">Nəsə işləmədikdə: telefon, rejim və xətalar. Baxdığınız saytlar yazılmır. Paylaşmadan əvvəl mətni görürsünüz</string>
     <string name="share">Paylaş</string>
@@ -71,13 +78,13 @@
     <string name="bypass_alternative">Alternativ</string>
     <string name="bypass_classic">Klassik (v0.1)</string>
     <string name="bypass_custom">Fərdi</string>
-    <string name="bypass_standard_desc">Saytın adını filtrdən üç üsulla gizlədir. Ciddi bloklanan şəbəkələr üçün; yeni bağlantılar bir az gec başlayır.</string>
-    <string name="bypass_fast_desc">Saytlar daha tez açılır və daha az paket itir. Bəzi saytlar açılmasa Standart rejimə qayıdın.</string>
-    <string name="bypass_alternative_desc">Axtarış tətbiqi, video və ya bəzi saytlar Standart rejimdə açılmırsa sınayın.</string>
+    <string name="bypass_standard_desc">Saytın adını filtrdən üç üsulla gizlədir. Güclü bloklanan şəbəkələr üçün; səhifələr bir az gec açıla bilər.</string>
+    <string name="bypass_fast_desc">Saytlar daha tez açılır, əlaqə daha sabit olur. Bəzi saytlar açılmasa, Standart rejimə qayıdın.</string>
+    <string name="bypass_alternative_desc">Axtarış tətbiqi, video və ya bəzi saytlar Standart rejimdə açılmırsa, bunu sınayın.</string>
     <string name="bypass_classic_desc">v0.1-dəki kimi işləyir (kompüterdəki GoodbyeDPI -9).</string>
     <string name="bypass_custom_desc">Aşağıdakı Əlavə ayarları istifadə edir.</string>
     <string name="pref_dns">Ehtiyat DNS serveri</string>
-    <string name="pref_dns_summary_format">%1$s · %2$s. Bəzi saytlar ümumiyyətlə tapılmırsa başqasını sınayın.</string>
+    <string name="pref_dns_summary_format">%1$s · %2$s. Bəzi saytlar ümumiyyətlə açılmırsa, başqasını sınayın.</string>
     <string name="dns_yandex">Yandex</string>
     <string name="dns_quad9">Quad9</string>
     <string name="dns_opendns">OpenDNS</string>
@@ -89,12 +96,12 @@
     <string name="pref_disorder_summary">Birinci hissə qalanından sonra çatır</string>
     <string name="pref_autostart">Telefon açılanda işə sal</string>
     <string name="pref_excluded_apps">Qorumasız tətbiqlər</string>
-    <string name="pref_excluded_apps_summary">Seçilən oyun və tətbiqlər internetə birbaşa qoşulur. Qoruma növbəti dəfə açılanda işə düşür</string>
+    <string name="pref_excluded_apps_summary">Seçilən oyun və tətbiqlər internetə birbaşa qoşulur. Qorumanı yenidən açanda tətbiq olunur.</string>
     <string name="pref_ipv6">IPv6 istifadə et</string>
     <string name="pref_ipv6_summary">Şəbəkədə IPv6 yoxdursa, avtomatik söndürülür ki, saytlar gecikməsin</string>
     <string name="pref_always_on_title">Həmişə açıq VPN</string>
-    <string name="pref_always_on_summary">Heç vaxt dayanmaması üçün Android VPN ayarlarında GoodbyeDPI üçün Həmişə açıq VPN seçimini açın.</string>
-    <string name="pref_advanced">Əlavə</string>
+    <string name="pref_always_on_summary">Qorumanın heç vaxt dayanmaması üçün Android VPN ayarlarında GoodbyeDPI üçün «Həmişə açıq VPN» seçimini aktiv edin.</string>
+    <string name="pref_advanced">Əlavə ayarlar</string>
     <string name="pref_engine_info">Hazırkı texniki ayarlar</string>
     <string name="engine_split_format">bölmə %1$d</string>
     <string name="engine_host_split">adın ortasından bölmə</string>

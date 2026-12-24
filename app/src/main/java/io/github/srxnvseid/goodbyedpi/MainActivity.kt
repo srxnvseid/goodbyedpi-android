@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
+import android.graphics.Typeface
 import android.net.ConnectivityManager
 import android.net.VpnService
 import android.os.Build
@@ -20,7 +21,9 @@ import android.widget.ImageView
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
+import androidx.core.os.LocaleListCompat
 import androidx.core.widget.ImageViewCompat
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.progressindicator.CircularProgressIndicator
@@ -77,6 +80,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var updateBanner: View
     private lateinit var updateBannerTitle: TextView
     private lateinit var updateBannerSummary: TextView
+    private lateinit var langButtons: Map<String, TextView>
 
     private val handler = Handler(Looper.getMainLooper())
     private var pendingStart = false
@@ -140,6 +144,15 @@ class MainActivity : AppCompatActivity() {
         updateBanner = findViewById(R.id.updateBanner)
         updateBannerTitle = findViewById(R.id.updateBannerTitle)
         updateBannerSummary = findViewById(R.id.updateBannerSummary)
+        langButtons = mapOf(
+            "az" to findViewById(R.id.langAz),
+            "en" to findViewById(R.id.langEn),
+            "ru" to findViewById(R.id.langRu)
+        )
+        for ((code, btn) in langButtons) {
+            btn.setOnClickListener { selectLanguage(code) }
+        }
+        renderLanguageBar()
 
         currentIcon = ContextCompat.getColor(this, R.color.text_primary)
         currentDisc = ContextCompat.getColor(this, R.color.surface_2)
@@ -432,5 +445,23 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         )
+    }
+
+    private fun renderLanguageBar() {
+        val active = activeLanguageCode(this)
+        val activeColor = ContextCompat.getColor(this, R.color.text_primary)
+        val inactiveColor = ContextCompat.getColor(this, R.color.text_muted)
+        for ((code, btn) in langButtons) {
+            val selected = code == active
+            btn.isSelected = selected
+            btn.setBackgroundResource(if (selected) R.drawable.bg_lang_active else R.drawable.bg_lang_inactive)
+            btn.setTextColor(if (selected) activeColor else inactiveColor)
+            btn.typeface = Typeface.create(if (selected) "sans-serif-medium" else "sans-serif", Typeface.NORMAL)
+        }
+    }
+
+    private fun selectLanguage(code: String) {
+        if (code == activeLanguageCode(this)) return
+        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(code))
     }
 }

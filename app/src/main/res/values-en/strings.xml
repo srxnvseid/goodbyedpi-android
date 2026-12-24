@@ -27,6 +27,7 @@
     <string name="update_notif_title">Update ready: GoodbyeDPI %1$s</string>
     <string name="update_notif_body_default">A new version is ready to download and install.</string>
     <string name="language_code">en</string>
+    <string name="language_bar_desc">App language</string>
     <string name="news_channel_name">News</string>
     <string name="pref_news">Messages from the developer</string>
     <string name="pref_news_summary">Important news and notices. Nothing about you is sent</string>

@@ -221,12 +221,77 @@
         </LinearLayout>
     </ScrollView>
 
+    <!-- Language bar (AZ / EN / RU) -->
+    <LinearLayout
+        android:id="@+id/languageBar"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/bg_lang_bar"
+        android:contentDescription="@string/language_bar_desc"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="4dp">
+
+        <TextView
+            android:id="@+id/langAz"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:background="@drawable/bg_lang_inactive"
+            android:clickable="true"
+            android:contentDescription="@string/lang_az_name"
+            android:focusable="true"
+            android:gravity="center"
+            android:letterSpacing="0.04"
+            android:minWidth="52dp"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:text="@string/lang_az"
+            android:textColor="@color/text_muted"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/langEn"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:background="@drawable/bg_lang_inactive"
+            android:clickable="true"
+            android:contentDescription="@string/lang_en_name"
+            android:focusable="true"
+            android:gravity="center"
+            android:letterSpacing="0.04"
+            android:minWidth="52dp"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:text="@string/lang_en"
+            android:textColor="@color/text_muted"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/langRu"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:background="@drawable/bg_lang_inactive"
+            android:clickable="true"
+            android:contentDescription="@string/lang_ru_name"
+            android:focusable="true"
+            android:gravity="center"
+            android:letterSpacing="0.04"
+            android:minWidth="52dp"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:text="@string/lang_ru"
+            android:textColor="@color/text_muted"
+            android:textSize="13sp" />
+    </LinearLayout>
+
     <TextView
         android:id="@+id/footerText"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center_horizontal"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="4dp"
         android:background="?attr/selectableItemBackground"
         android:fontFeatureSettings="tnum"
         android:gravity="center"
