@@ -2,7 +2,7 @@
 
 Full notes for each version: [Releases](https://github.com/srxnvseid/goodbyedpi-android/releases).
 
-## Unreleased
+## 0.6.0 - 2026-12-24
 
 ### Added
 - Messages from the developer as a notification, or inside the app when notifications are blocked. Settings → Updates turns them off.

@@ -21,7 +21,7 @@ Müəllif: **[@srxnvseid](https://github.com/srxnvseid)** (Said Sarukhanov · [G
 
 ## Quraşdırma
 
-1. [Releases](https://github.com/srxnvseid/goodbyedpi-android/releases) bölməsindən **`GoodbyeDPI-v0.5.0-universal.apk`** faylını yükləyin (bütün telefonlarda işləyir; daha kiçik fayl üçün `arm64-v8a` seçə bilərsiniz).
+1. [Releases](https://github.com/srxnvseid/goodbyedpi-android/releases) bölməsindən **`GoodbyeDPI-v0.6.0-universal.apk`** faylını yükləyin (bütün telefonlarda işləyir; daha kiçik fayl üçün `arm64-v8a` seçə bilərsiniz).
 2. Faylı açıb quraşdırın (lazım gələrsə naməlum mənbələrdən quraşdırmaya icazə verin).
 
 ## İstifadə qaydası

@@ -21,7 +21,7 @@ By **[@srxnvseid](https://github.com/srxnvseid)** (Said Sarukhanov · [GitHub](h
 
 ## Install
 
-1. Download **`GoodbyeDPI-v0.5.0-universal.apk`** from [Releases](https://github.com/srxnvseid/goodbyedpi-android/releases) (works on any Android 7.0+ phone; or pick `arm64-v8a` for a smaller file).
+1. Download **`GoodbyeDPI-v0.6.0-universal.apk`** from [Releases](https://github.com/srxnvseid/goodbyedpi-android/releases) (works on any Android 7.0+ phone; or pick `arm64-v8a` for a smaller file).
 2. Open the APK and install it (allow installing from unknown sources if prompted).
 
 ## How to use
