@@ -6,6 +6,7 @@
 #include "loop.h"
 #include "quic.h"
 #include "redirect.h"
+#include "rnd.h"
 #include "shape.h"
 #include "socks5.h"
 #include "tls.h"
@@ -13,6 +14,7 @@
 #include <errno.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
+#include <pthread.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdlib.h>
@@ -45,14 +47,24 @@ enum fake_probe {
 /* A DNS query waiting for an answer, kept so it can be re-sent to fallbacks. */
 struct dns_pend {
     bool used;
-    bool fb_sent;
-    bool sys_sent;
-    uint64_t fb_ms;
+    uint8_t tier;     /* next fallback tier to ask */
+    uint64_t tier_ms; /* when the previous one was asked */
     uint16_t id;
     uint16_t len;
     uint64_t sent_ms;
     uint8_t q[DNS_QUERY_MAX];
 };
+
+/*
+ * SOCKS method numbers 0x80-0x9f (private use, RFC 1928) in the greeting select
+ * the bypass methods for that one connection.
+ */
+#define TRY_BASE      0x80
+#define TRY_FAKE      0x01
+#define TRY_DISORDER  0x02
+#define TRY_TLSREC    0x04
+#define TRY_HOSTSPLIT 0x08
+#define TRY_VARY      0x10
 
 enum conn_state {
     ST_GREET = 0,
@@ -84,10 +96,19 @@ struct tcp_conn {
     bool client_eof;
     bool remote_eof;
     bool desync_done;
+    /* The app's own test handshake: try exactly these methods (TRY_* bits) and
+     * leave the decoy guard and the shape memory alone. */
+    bool trial;
+    uint8_t trial_bits;
     uint8_t fake_probe;
     bool shape_wait;    /* hello sent, server has not answered yet */
     bool shape_classic; /* it was sent in v0.1's shape */
     uint64_t hello_ms;
+    /* The hello as the app sent it, kept until the server answers, so a refused
+     * one can be sent again on a new connection without the app noticing. */
+    uint8_t *hello;
+    size_t hello_len;
+    bool retried;
     union addr remote_addr;
     int remote_family;
     uint64_t last_active_ms;
@@ -121,6 +142,22 @@ static struct engine_cfg g_cfg = {
     .host_split = false
 };
 
+static pthread_mutex_t g_next_mu = PTHREAD_MUTEX_INITIALIZER;
+static struct engine_cfg g_next_cfg;
+static bool g_next_set = false;
+
+static int g_stats[RS_COUNT];
+
+static void count(enum relay_stat s) {
+    __atomic_add_fetch(&g_stats[s], 1, __ATOMIC_RELAXED);
+}
+
+void relay_stats(int out[RS_COUNT]) {
+    for (int i = 0; i < RS_COUNT; i++) {
+        out[i] = __atomic_load_n(&g_stats[i], __ATOMIC_RELAXED);
+    }
+}
+
 static bool kernel_supports_fake(void) {
 #ifdef __linux__
     struct utsname u;
@@ -131,21 +168,9 @@ static bool kernel_supports_fake(void) {
     return true;
 }
 
-void relay_set_config(const struct engine_cfg *cfg) {
-    dnsfb_reset();
+static void use_profile(const struct engine_cfg *cfg) {
     shape_reset();
-    guard_reset(cfg ? cfg->fake_on : GDPI_FAKE, kernel_supports_fake());
-    if (!cfg) {
-        g_cfg.split_pos = GDPI_SPLIT_POS;
-        g_cfg.fake_on = GDPI_FAKE;
-        g_cfg.fake_ttl = GDPI_FAKE_TTL;
-        g_cfg.ipv6 = true;
-        g_cfg.disorder = GDPI_DISORDER;
-        g_cfg.tlsrec = false;
-        g_cfg.host_split = false;
-        redirect_set_dns(NULL, 0, NULL, 0);
-        return;
-    }
+    guard_reset(cfg->fake_on, kernel_supports_fake());
     g_cfg.split_pos = (cfg->split_pos > 0 && cfg->split_pos <= 64)
                           ? cfg->split_pos
                           : GDPI_SPLIT_POS;
@@ -153,30 +178,82 @@ void relay_set_config(const struct engine_cfg *cfg) {
     g_cfg.fake_ttl = (cfg->fake_ttl > 0 && cfg->fake_ttl <= 255)
                          ? cfg->fake_ttl
                          : GDPI_FAKE_TTL;
-    g_cfg.ipv6 = cfg->ipv6;
     g_cfg.disorder = cfg->disorder;
     g_cfg.tlsrec = cfg->tlsrec;
     g_cfg.host_split = cfg->host_split;
-    redirect_set_dns(cfg->dns4, cfg->dns4_port, cfg->dns6, cfg->dns6_port);
+    g_cfg.vary = cfg->vary;
+}
+
+void relay_update_profile(const struct engine_cfg *cfg) {
+    pthread_mutex_lock(&g_next_mu);
+    g_next_cfg = *cfg;
+    g_next_set = true;
+    pthread_mutex_unlock(&g_next_mu);
+}
+
+void relay_set_config(const struct engine_cfg *cfg) {
+    dnsfb_reset();
+    memset(g_stats, 0, sizeof(g_stats));
+    pthread_mutex_lock(&g_next_mu);
+    g_next_set = false;
+    pthread_mutex_unlock(&g_next_mu);
+    if (!cfg) {
+        shape_reset();
+        guard_reset(GDPI_FAKE, kernel_supports_fake());
+        g_cfg.split_pos = GDPI_SPLIT_POS;
+        g_cfg.fake_on = GDPI_FAKE;
+        g_cfg.fake_ttl = GDPI_FAKE_TTL;
+        g_cfg.ipv6 = true;
+        g_cfg.disorder = GDPI_DISORDER;
+        g_cfg.tlsrec = false;
+        g_cfg.host_split = false;
+        g_cfg.vary = false;
+        dnsfb_set_chosen(NULL, 0, NULL, 0);
+        redirect_set_dns(NULL, 0, NULL, 0);
+        return;
+    }
+    use_profile(cfg);
+    g_cfg.ipv6 = cfg->ipv6;
+    if (cfg->enc_dns_port > 0) {
+        /* The proxy listens on IPv4 loopback; the mapped address reaches it
+         * from the IPv6 sockets of IPv6 queries. */
+        redirect_set_dns("127.0.0.1", cfg->enc_dns_port, "::ffff:127.0.0.1", cfg->enc_dns_port);
+        dnsfb_set_chosen(cfg->dns4, cfg->dns4_port, cfg->dns6, cfg->dns6_port);
+    } else {
+        redirect_set_dns(cfg->dns4, cfg->dns4_port, cfg->dns6, cfg->dns6_port);
+        dnsfb_set_chosen(NULL, 0, NULL, 0);
+    }
 }
 
 static void compact_c2s(struct tcp_conn *c);
+
+static void forget_hello(struct tcp_conn *c) {
+    free(c->hello);
+    c->hello = NULL;
+    c->hello_len = 0;
+}
 
 /*
  * Prepare the first client payload of a connection: optionally split the TLS
  * ClientHello into two records inside the hostname (rewrites c2s in place,
  * +5 bytes) and pick the TCP split position. Returns the split position.
  */
-static size_t prepare_first_payload(struct tcp_conn *c, enum kind k) {
-    size_t split = (size_t)g_cfg.split_pos;
-    if (k == K_OTHER || (!g_cfg.tlsrec && !g_cfg.host_split)) {
+static size_t prepare_first_payload(struct tcp_conn *c, enum kind k, const struct engine_cfg *cfg) {
+    size_t split = (size_t)cfg->split_pos;
+    if (k == K_TLS_HELLO && !c->trial) {
+        c->shape_wait = true;
+        c->shape_classic = true;
+        c->hello_ms = loop_now_ms();
+        size_t n = c->c2s_len - c->c2s_off;
+        if (!c->retried && (c->hello = malloc(n)) != NULL) {
+            memcpy(c->hello, c->c2s + c->c2s_off, n);
+            c->hello_len = n;
+        }
+    }
+    if (k == K_OTHER || (!cfg->tlsrec && !cfg->host_split)) {
         return split;
     }
-    c->shape_classic = shape_use_classic(&c->remote_addr);
-    if (k == K_TLS_HELLO) {
-        c->shape_wait = true;
-        c->hello_ms = loop_now_ms();
-    }
+    c->shape_classic = !c->trial && shape_use_classic(&c->remote_addr);
     if (c->shape_classic) {
         return split;
     }
@@ -190,9 +267,21 @@ static size_t prepare_first_payload(struct tcp_conn *c, enum kind k) {
     if (!found) {
         return split;
     }
+    size_t rec_at = host_off + 1;
+    size_t tcp_at = host_split_pos(host_off, host_len);
+    if (cfg->vary) {
+        /* A new cut inside the site's own name each time. */
+        size_t lo = 0;
+        size_t ln = 0;
+        host_main_label(c->c2s + host_off, host_len, &lo, &ln);
+        if (ln > 0 && lo + 1 < host_len) {
+            rec_at = host_off + lo + 1 + rnd_below((uint32_t)ln - 1);
+            tcp_at = host_off + lo + 1 + rnd_below((uint32_t)ln - 1);
+        }
+    }
     size_t rec_pos = 0;
-    if (k == K_TLS_HELLO && g_cfg.tlsrec) {
-        rec_pos = host_off + 1;
+    if (k == K_TLS_HELLO && cfg->tlsrec) {
+        rec_pos = rec_at;
         size_t nl = tls_split_record(c->c2s, avail, RELAY_BUF_SIZE, rec_pos);
         if (nl > 0) {
             c->c2s_len = nl;
@@ -200,8 +289,8 @@ static size_t prepare_first_payload(struct tcp_conn *c, enum kind k) {
             rec_pos = 0;
         }
     }
-    if (g_cfg.host_split) {
-        split = host_split_pos(host_off, host_len);
+    if (cfg->host_split) {
+        split = tcp_at;
         if (rec_pos > 0 && split >= rec_pos) {
             split += 5;
         }
@@ -280,8 +369,10 @@ static void close_conn(struct tcp_conn *c) {
     c->closed = true;
     conn_list_remove(c);
     if (c->shape_wait && loop_now_ms() - c->hello_ms >= SHAPE_SILENT_MS) {
-        shape_failed(&c->remote_addr, c->shape_classic);
+        shape_failed(&c->remote_addr, c->shape_classic, false);
+        count(RS_SILENT);
     }
+    forget_hello(c);
 
     if (c->client_ev.fd >= 0) {
         loop_del_fd(c->client_ev.fd);
@@ -402,14 +493,24 @@ static bool flush_s2c(struct tcp_conn *c) {
 static bool flush_c2s(struct tcp_conn *c) {
     if (!c->desync_done && c->c2s_off < c->c2s_len) {
         enum kind k = classify(c->c2s + c->c2s_off, c->c2s_len - c->c2s_off);
-        size_t split = prepare_first_payload(c, k);
+        struct engine_cfg use = g_cfg;
+        if (c->trial) {
+            use.fake_on = (c->trial_bits & TRY_FAKE) != 0;
+            use.disorder = (c->trial_bits & TRY_DISORDER) != 0;
+            use.tlsrec = (c->trial_bits & TRY_TLSREC) != 0;
+            use.host_split = (c->trial_bits & TRY_HOSTSPLIT) != 0;
+            use.vary = (c->trial_bits & TRY_VARY) != 0;
+        }
+        size_t split = prepare_first_payload(c, k, &use);
         const uint8_t *p = c->c2s + c->c2s_off;
         size_t avail = c->c2s_len - c->c2s_off;
         struct dcfg cfg = {
             .split_pos = split,
-            .disorder = g_cfg.disorder,
-            .fake = g_cfg.fake_on && guard_fake_allowed(),
-            .fake_ttl = (uint8_t)g_cfg.fake_ttl
+            .disorder = use.disorder,
+            .fake = use.fake_on && (c->trial || (guard_fake_allowed() &&
+                                                 !shape_no_decoy(&c->remote_addr))),
+            .fake_ttl = (uint8_t)use.fake_ttl,
+            .vary = use.vary
         };
         struct step plan[4];
         int nsteps = desync_plan(k, avail, &cfg, plan, 4);
@@ -419,7 +520,10 @@ static bool flush_c2s(struct tcp_conn *c) {
         if (sent < 0) {
             return false;
         }
-        if (fake_used && k == K_TLS_HELLO) {
+        if (k == K_TLS_HELLO && !c->trial) {
+            count(RS_HANDSHAKES);
+        }
+        if (fake_used && k == K_TLS_HELLO && !c->trial) {
             c->fake_probe = PROBE_WAIT_SERVER;
         }
         c->c2s_off += (size_t)sent;
@@ -432,6 +536,9 @@ static bool flush_c2s(struct tcp_conn *c) {
         }
     }
 
+    if (c->c2s_off < c->c2s_len && c->hello) {
+        forget_hello(c); /* more than the hello went out: it cannot be replayed */
+    }
     while (c->c2s_off < c->c2s_len) {
         ssize_t n = send(c->remote_ev.fd, c->c2s + c->c2s_off,
                          c->c2s_len - c->c2s_off, MSG_NOSIGNAL);
@@ -470,8 +577,11 @@ static void send_s5_reply(struct tcp_conn *c, uint8_t rep, uint32_t ip_net, uint
 }
 
 static void enter_relay_state(struct tcp_conn *c) {
+    count(RS_CONNECTED);
     c->state = ST_RELAY;
-    send_s5_reply(c, 0x00, 0, 0);
+    if (!c->retried) { /* the app was told on the first connection */
+        send_s5_reply(c, 0x00, 0, 0);
+    }
     if (c->c2s_off < c->c2s_len) {
         if (!flush_c2s(c)) {
             close_conn(c);
@@ -491,7 +601,10 @@ static void start_tcp_connect(struct tcp_conn *c, const union addr *requested) {
     } else if (dnsfb_primary_suspect()) {
         /* DNS over TCP while the upstream is unreachable: use a fallback. */
         union addr fb[DNSFB_MAX_TARGETS];
-        int nfb = dnsfb_targets(target.sa.sa_family, false, fb, DNSFB_MAX_TARGETS);
+        int nfb = 0;
+        for (int t = 0; nfb == 0 && t < DNSFB_SYSTEM; t++) {
+            nfb = dnsfb_targets(target.sa.sa_family, (enum dnsfb_tier)t, fb, DNSFB_MAX_TARGETS);
+        }
         if (nfb > 0) {
             target = fb[0];
         }
@@ -546,6 +659,7 @@ static void start_tcp_connect(struct tcp_conn *c, const union addr *requested) {
         return;
     }
 
+    count(RS_CONNECT_FAILED);
     send_s5_reply(c, 0x05, 0, 0);
     close_conn(c);
 }
@@ -649,12 +763,22 @@ static struct udp_flow *find_or_create_udp_flow(struct tcp_conn *c,
     return f;
 }
 
-static void dns_send_fallbacks(struct udp_flow *f, bool system, const uint8_t *q, size_t len) {
-    union addr fb[DNSFB_MAX_TARGETS];
-    int n = dnsfb_targets(f->remote_dst.sa.sa_family, system, fb, DNSFB_MAX_TARGETS);
-    for (int i = 0; i < n; i++) {
-        sendto(f->ev.fd, q, len, MSG_NOSIGNAL, &fb[i].sa, addr_socklen(&fb[i]));
+/* Send a pending query to the next fallback tier that has any server. */
+static void dns_next_tier(struct udp_flow *f, struct dns_pend *p, uint64_t now) {
+    if (p->tier == 0) {
+        count(RS_DNS_FALLBACK);
     }
+    int n = 0;
+    while (n == 0 && p->tier < DNSFB_TIERS) {
+        union addr fb[DNSFB_MAX_TARGETS];
+        n = dnsfb_targets(f->remote_dst.sa.sa_family, (enum dnsfb_tier)p->tier, fb,
+                          DNSFB_MAX_TARGETS);
+        for (int i = 0; i < n; i++) {
+            sendto(f->ev.fd, p->q, p->len, MSG_NOSIGNAL, &fb[i].sa, addr_socklen(&fb[i]));
+        }
+        p->tier++;
+    }
+    p->tier_ms = now;
 }
 
 /* Remember a DNS query so it can go to the fallbacks if the upstream is silent. */
@@ -687,13 +811,11 @@ static void dns_track(struct udp_flow *f, const uint8_t *q, size_t len) {
     p->len = (uint16_t)len;
     p->sent_ms = now;
     memcpy(p->q, q, len);
-    p->fb_sent = false;
-    p->sys_sent = false;
+    p->tier = 0;
+    count(RS_DNS);
     if (dnsfb_primary_suspect()) {
         /* Upstream is known to be unreachable: do not make every lookup wait. */
-        dns_send_fallbacks(f, false, q, len);
-        p->fb_sent = true;
-        p->fb_ms = now;
+        dns_next_tier(f, p, now);
     }
 }
 
@@ -720,14 +842,12 @@ static void dns_tick_flow(struct udp_flow *f, uint64_t now) {
         uint64_t age = now - p->sent_ms;
         if (age > DNS_PEND_TTL_MS) {
             p->used = false;
-        } else if (!p->fb_sent && age >= DNSFB_TIMEOUT_MS) {
+        } else if (p->tier == 0 && age >= dnsfb_timeout_ms()) {
             dnsfb_primary_timeout();
-            dns_send_fallbacks(f, false, p->q, p->len);
-            p->fb_sent = true;
-            p->fb_ms = now;
-        } else if (p->fb_sent && !p->sys_sent && now - p->fb_ms >= DNSFB_SYSTEM_DELAY_MS) {
-            dns_send_fallbacks(f, true, p->q, p->len);
-            p->sys_sent = true;
+            dns_next_tier(f, p, now);
+        } else if (p->tier > 0 && p->tier < DNSFB_TIERS &&
+                   now - p->tier_ms >= DNSFB_TIER_DELAY_MS) {
+            dns_next_tier(f, p, now);
         }
     }
 }
@@ -886,6 +1006,12 @@ static void process_handshake(struct tcp_conn *c) {
             if (avail < need) {
                 return;
             }
+            for (size_t i = 2; i < need; i++) {
+                if ((p[i] & 0xe0) == TRY_BASE) {
+                    c->trial = true;
+                    c->trial_bits = p[i] & 0x1f;
+                }
+            }
             c->c2s_off += need;
             compact_c2s(c);
 
@@ -1040,6 +1166,44 @@ static void on_client_event(struct ev_node *node, uint32_t events) {
     update_epoll(c);
 }
 
+/*
+ * The server refused the hello. Connect again and send it the way shape_failed()
+ * has just chosen for this server. False when that is not possible; the app
+ * then gets the server's refusal.
+ */
+static bool retry_hello(struct tcp_conn *c) {
+    if (c->retried || !c->hello || c->client_eof || c->s2c_len > 0 || c->c2s_len > 0 ||
+        c->hello_len > RELAY_BUF_SIZE) {
+        return false;
+    }
+    int fd = socket(c->remote_family, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
+    if (fd < 0) {
+        return false;
+    }
+    int rc = connect(fd, &c->remote_addr.sa, addr_socklen(&c->remote_addr));
+    if (rc < 0 && errno != EINPROGRESS) {
+        close(fd);
+        return false;
+    }
+    loop_del_fd(c->remote_ev.fd);
+    close(c->remote_ev.fd);
+    c->remote_ev.fd = fd;
+    if (loop_add_fd(&c->remote_ev, EPOLLOUT) < 0) {
+        close_conn(c);
+        return true;
+    }
+    memcpy(c->c2s, c->hello, c->hello_len);
+    c->c2s_off = 0;
+    c->c2s_len = c->hello_len;
+    forget_hello(c);
+    c->retried = true;
+    c->desync_done = false;
+    c->state = ST_CONNECTING;
+    c->last_active_ms = loop_now_ms();
+    update_epoll(c);
+    return true;
+}
+
 static void on_remote_event(struct ev_node *node, uint32_t events) {
     struct tcp_conn *c = (struct tcp_conn *)((char *)node - offsetof(struct tcp_conn, remote_ev));
     if (c->closed) {
@@ -1050,7 +1214,10 @@ static void on_remote_event(struct ev_node *node, uint32_t events) {
         int err = 0;
         socklen_t errlen = sizeof(err);
         if (getsockopt(node->fd, SOL_SOCKET, SO_ERROR, &err, &errlen) < 0 || err != 0) {
-            send_s5_reply(c, 0x05, 0, 0);
+            count(RS_CONNECT_FAILED);
+            if (!c->retried) {
+                send_s5_reply(c, 0x05, 0, 0);
+            }
             close_conn(c);
             return;
         }
@@ -1066,8 +1233,20 @@ static void on_remote_event(struct ev_node *node, uint32_t events) {
             c->shape_wait = false;
             if (n <= 0 || first == 0x15) {
                 /* Closed, reset or TLS alert instead of a server hello. */
-                shape_failed(&c->remote_addr, c->shape_classic);
+                bool alert = n > 0;
+                shape_failed(&c->remote_addr, c->shape_classic, alert);
+                count(RS_REFUSED);
+                enum fake_probe probe = (enum fake_probe)c->fake_probe;
+                c->fake_probe = PROBE_NONE;
+                if (retry_hello(c)) {
+                    if (alert && probe == PROBE_WAIT_SERVER) {
+                        guard_report(false);
+                    }
+                    return;
+                }
+                c->fake_probe = (uint8_t)probe;
             }
+            forget_hello(c);
             if (n < 0) {
                 close_conn(c);
                 return;
@@ -1197,6 +1376,12 @@ void relay_sweep(uint64_t now_ms) {
 }
 
 void relay_tick(uint64_t now_ms) {
+    pthread_mutex_lock(&g_next_mu);
+    if (g_next_set) {
+        g_next_set = false;
+        use_profile(&g_next_cfg);
+    }
+    pthread_mutex_unlock(&g_next_mu);
     for (struct tcp_conn *cur = g_conns; cur; cur = cur->next) {
         if (cur->state != ST_UDP_ASSOC || cur->closed) {
             continue;

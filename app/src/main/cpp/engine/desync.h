@@ -17,6 +17,7 @@ struct dcfg {
     bool disorder;
     bool fake;
     uint8_t fake_ttl;
+    bool vary; /* a new decoy every time instead of the fixed one */
 };
 
 enum step_op {
@@ -30,10 +31,12 @@ struct step {
     size_t off;
     size_t len;
     uint8_t ttl;
+    bool vary;
 };
 
 struct desync_ops {
-    size_t (*send_fake)(void *ctx, size_t off, size_t len, uint8_t ttl, const uint8_t *buf);
+    size_t (*send_fake)(void *ctx, size_t off, size_t len, uint8_t ttl, bool vary,
+                        const uint8_t *buf);
     ssize_t (*send_lowttl)(void *ctx, size_t off, size_t len, uint8_t ttl, const uint8_t *buf);
     ssize_t (*send_plain)(void *ctx, size_t off, size_t len, const uint8_t *buf);
 };

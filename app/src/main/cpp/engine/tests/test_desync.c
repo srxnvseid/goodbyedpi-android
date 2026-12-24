@@ -60,7 +60,7 @@ static void plan_minus9_tls(void) {
 
     assert(steps[0].op == S_FAKE);
     assert(steps[0].off == 0);
-    assert(steps[0].len == 517);
+    assert(steps[0].len == 516);
     assert(steps[0].ttl == 8);
 
     assert(steps[1].op == S_SEND_LOWTTL);
@@ -115,7 +115,8 @@ struct mock_io {
     size_t captured_len;
 };
 
-static size_t mock_fake(void *ctx, size_t off, size_t len, uint8_t ttl, const uint8_t *buf) {
+static size_t mock_fake(void *ctx, size_t off, size_t len, uint8_t ttl, bool vary, const uint8_t *buf) {
+    (void)vary;
     struct mock_io *m = (struct mock_io *)ctx;
     (void)ttl;
     m->fake_calls++;

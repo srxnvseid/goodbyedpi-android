@@ -1,0 +1,19 @@
+name: Network test
+
+on:
+  push:
+    branches: [main, "release/**"]
+    paths: ["app/src/main/cpp/engine/**", ".github/workflows/network.yml"]
+  pull_request:
+    paths: ["app/src/main/cpp/engine/**"]
+
+jobs:
+  routed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Engine over three routers with 80 ms round trip
+        run: |
+          sudo modprobe sch_netem || { sudo apt-get update -qq; sudo apt-get install -y -qq "linux-modules-extra-$(uname -r)"; sudo modprobe sch_netem; }
+          sudo bash app/src/main/cpp/engine/tests/net/run.sh

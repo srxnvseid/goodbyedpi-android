@@ -7,6 +7,7 @@
 #include "guard.h"
 #include "hev-main.h"
 #include "loop.h"
+#include "relay.h"
 
 JNIEXPORT jint JNICALL
 Java_io_github_srxnvseid_goodbyedpi_Native_engineRun(JNIEnv *env, jobject thiz,
@@ -15,7 +16,8 @@ Java_io_github_srxnvseid_goodbyedpi_Native_engineRun(JNIEnv *env, jobject thiz,
                                                      jboolean ipv6, jboolean disorder,
                                                      jboolean tlsrec, jboolean hostSplit,
                                                      jstring dns4, jint dns4Port,
-                                                     jstring dns6, jint dns6Port) {
+                                                     jstring dns6, jint dns6Port,
+                                                     jboolean vary, jint encDnsPort) {
     (void)thiz;
     struct engine_cfg cfg;
     memset(&cfg, 0, sizeof(cfg));
@@ -26,6 +28,8 @@ Java_io_github_srxnvseid_goodbyedpi_Native_engineRun(JNIEnv *env, jobject thiz,
     cfg.disorder = (disorder == JNI_TRUE);
     cfg.tlsrec = (tlsrec == JNI_TRUE);
     cfg.host_split = (hostSplit == JNI_TRUE);
+    cfg.vary = (vary == JNI_TRUE);
+    cfg.enc_dns_port = (int)encDnsPort;
     cfg.dns4_port = (int)dns4Port;
     cfg.dns6_port = (int)dns6Port;
     if (dns4) {
@@ -117,4 +121,48 @@ Java_io_github_srxnvseid_goodbyedpi_Native_dnsFallbackActive(JNIEnv *env, jobjec
     (void)env;
     (void)thiz;
     return dnsfb_primary_suspect() ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT void JNICALL
+Java_io_github_srxnvseid_goodbyedpi_Native_setProfile(JNIEnv *env, jobject thiz, jint splitPos,
+                                                      jboolean fakeOn, jint fakeTtl,
+                                                      jboolean disorder, jboolean tlsrec,
+                                                      jboolean hostSplit, jboolean vary) {
+    (void)env;
+    (void)thiz;
+    struct engine_cfg cfg;
+    memset(&cfg, 0, sizeof(cfg));
+    cfg.split_pos = (int)splitPos;
+    cfg.fake_on = (fakeOn == JNI_TRUE);
+    cfg.fake_ttl = (int)fakeTtl;
+    cfg.disorder = (disorder == JNI_TRUE);
+    cfg.tlsrec = (tlsrec == JNI_TRUE);
+    cfg.host_split = (hostSplit == JNI_TRUE);
+    cfg.vary = (vary == JNI_TRUE);
+    relay_update_profile(&cfg);
+}
+
+JNIEXPORT void JNICALL
+Java_io_github_srxnvseid_goodbyedpi_Native_dnsForgetHealth(JNIEnv *env, jobject thiz) {
+    (void)env;
+    (void)thiz;
+    dnsfb_reset();
+}
+
+JNIEXPORT jintArray JNICALL
+Java_io_github_srxnvseid_goodbyedpi_Native_stats(JNIEnv *env, jobject thiz) {
+    (void)thiz;
+    int st[RS_COUNT];
+    jint out[RS_COUNT + 2];
+    relay_stats(st);
+    for (int i = 0; i < RS_COUNT; i++) {
+        out[i] = (jint)st[i];
+    }
+    out[RS_COUNT] = (jint)guard_successes();
+    out[RS_COUNT + 1] = (jint)guard_failures();
+    jintArray arr = (*env)->NewIntArray(env, RS_COUNT + 2);
+    if (arr) {
+        (*env)->SetIntArrayRegion(env, arr, 0, RS_COUNT + 2, out);
+    }
+    return arr;
 }

@@ -70,10 +70,14 @@ int desync_plan(enum kind k, size_t len, const struct dcfg *c, struct step *out,
 
     int count = 0;
     if (c->fake && c->fake_ttl > 0 && count < max) {
+        /* All but the last byte. That byte is then sent normally and reaches the
+         * server, whose reply makes the kernel resend the rest at once. Without
+         * it every connection waits for the resend timer (200 ms and more). */
         out[count].op = S_FAKE;
         out[count].off = 0;
-        out[count].len = len;
+        out[count].len = len - 1;
         out[count].ttl = c->fake_ttl;
+        out[count].vary = c->vary;
         count++;
     }
 
@@ -117,7 +121,7 @@ int desync_exec(const uint8_t *buf, size_t len, const struct step *plan, int n,
 
         if (s->op == S_FAKE) {
             if (ops->send_fake) {
-                size_t committed = ops->send_fake(ctx, start, count, s->ttl, buf);
+                size_t committed = ops->send_fake(ctx, start, count, s->ttl, s->vary, buf);
                 if (committed > 0) {
                     sent_end = start + committed;
                 }
@@ -230,7 +234,7 @@ struct linux_send_ctx {
 };
 
 static size_t linux_send_fake(void *raw_ctx, size_t off, size_t len, uint8_t fake_ttl,
-                              const uint8_t *real_buf) {
+                              bool vary, const uint8_t *real_buf) {
     struct linux_send_ctx *c = (struct linux_send_ctx *)raw_ctx;
     if (len == 0 || len > 65536) {
         return 0;
@@ -247,9 +251,12 @@ static size_t linux_send_fake(void *raw_ctx, size_t off, size_t len, uint8_t fak
         return 0;
     }
 
-    size_t flen = (c->kind == K_TLS_HELLO)
-                      ? fake_tls(page, map_len, len)
-                      : fake_http(page, map_len, len);
+    size_t flen;
+    if (c->kind == K_TLS_HELLO) {
+        flen = vary ? fake_tls_varied(page, map_len, len) : fake_tls(page, map_len, len);
+    } else {
+        flen = vary ? fake_http_varied(page, map_len, len) : fake_http(page, map_len, len);
+    }
     if (flen == 0) {
         munmap(page, map_len);
         return 0;

@@ -101,7 +101,22 @@ static void split_pos_is_mid_host(void) {
     assert(host_split_pos(100, 0) == 0);
 }
 
+static void main_label(void) {
+    static const struct { const char *host, *label; } t[] = {
+        {"www.youtube.com", "youtube"}, {"discord.com", "discord"}, {"x.com", "x"}, {"www.x.com", "x"}, {"m.vk.com", "vk"},
+        {"www.example.co.uk", "example"}, {"co.uk", "co"}, {"localhost", "localhost"},
+        {"a.b.example.org", "example"}, {"i.instagram.com", "instagram"}, {".", ""}
+    };
+    for (size_t i = 0; i < sizeof(t) / sizeof(t[0]); i++) {
+        size_t off = 99, n = 99;
+        host_main_label((const uint8_t *)t[i].host, strlen(t[i].host), &off, &n);
+        assert(n == strlen(t[i].label));
+        assert(memcmp(t[i].host + off, t[i].label, n) == 0);
+    }
+}
+
 int main(void) {
+    main_label();
     finds_sni();
     splits_record_inside_host();
     finds_http_host();

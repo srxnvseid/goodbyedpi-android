@@ -32,6 +32,11 @@ struct engine_cfg {
     bool tlsrec;
     /* Split TCP inside the hostname (TLS SNI / HTTP Host) instead of split_pos. */
     bool host_split;
+    /* Different decoy and cut position on every connection. */
+    bool vary;
+    /* Local encrypted-DNS proxy on 127.0.0.1; 0 = off. When set it is asked
+     * first and the servers below become the first fallback. */
+    int enc_dns_port;
     /* Upstream DNS for the virtual resolver; empty string = built-in default. */
     char dns4[GDPI_DNS_ADDR_MAX];
     int dns4_port;

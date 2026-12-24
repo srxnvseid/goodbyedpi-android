@@ -5,6 +5,7 @@
 #define SHAPE_MAX 128 /* oldest entry is replaced when full */
 
 static union addr g_classic[SHAPE_MAX];
+static bool g_no_decoy[SHAPE_MAX];
 static int g_next = 0;
 
 static uint16_t port_of(const union addr *a) {
@@ -33,6 +34,7 @@ static int find(const union addr *server) {
 
 void shape_reset(void) {
     memset(g_classic, 0, sizeof(g_classic));
+    memset(g_no_decoy, 0, sizeof(g_no_decoy));
     g_next = 0;
 }
 
@@ -41,14 +43,21 @@ bool shape_use_classic(const union addr *server) {
     return (port != 80 && port != 443) || find(server) >= 0;
 }
 
-void shape_failed(const union addr *server, bool was_classic) {
+bool shape_no_decoy(const union addr *server) {
     int i = find(server);
-    if (was_classic) {
-        if (i >= 0) {
-            memset(&g_classic[i], 0, sizeof(g_classic[i]));
-        }
-    } else if (i < 0) {
+    return i >= 0 && g_no_decoy[i];
+}
+
+void shape_failed(const union addr *server, bool was_classic, bool alert) {
+    int i = find(server);
+    if (i >= 0 && (!was_classic || (alert && !g_no_decoy[i]))) {
+        g_no_decoy[i] = g_no_decoy[i] || alert;
+    } else if (i >= 0) {
+        memset(&g_classic[i], 0, sizeof(g_classic[i]));
+        g_no_decoy[i] = false;
+    } else if (!was_classic || alert) {
         g_classic[g_next] = *server;
+        g_no_decoy[g_next] = alert;
         g_next = (g_next + 1) % SHAPE_MAX;
     }
 }

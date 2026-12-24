@@ -129,3 +129,36 @@ size_t host_split_pos(size_t host_off, size_t host_len) {
     }
     return host_off + host_len / 2;
 }
+
+/* "co" in example.co.uk: a registry label, not the site's own name. */
+static bool registry_label(const uint8_t *l, size_t n, size_t tld_len) {
+    static const char *const known[] = {"co", "com", "net", "org", "gov", "edu", "ac"};
+    for (size_t i = 0; tld_len == 2 && i < sizeof(known) / sizeof(known[0]); i++) {
+        if (strlen(known[i]) == n && memcmp(l, known[i], n) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void host_main_label(const uint8_t *host, size_t len, size_t *off, size_t *n) {
+    size_t end = len;
+    size_t start = 0;
+    size_t tld_len = 0;
+    for (int label = 0;; label++) {
+        start = end;
+        while (start > 0 && host[start - 1] != '.') {
+            start--;
+        }
+        if (start == 0 || label > 1 ||
+            (label == 1 && !registry_label(host + start, end - start, tld_len))) {
+            break;
+        }
+        if (label == 0) {
+            tld_len = end - start;
+        }
+        end = start - 1;
+    }
+    *off = start;
+    *n = end - start;
+}

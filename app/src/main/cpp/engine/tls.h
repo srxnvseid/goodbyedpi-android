@@ -29,4 +29,11 @@ size_t tls_split_record(uint8_t *buf, size_t len, size_t cap, size_t pos);
 /* Middle of the hostname, so neither TCP segment carries the whole name. */
 size_t host_split_pos(size_t host_off, size_t host_len);
 
+/*
+ * The part of a hostname that identifies the site ("youtube" in
+ * www.youtube.com, "example" in example.co.uk). Every cut inside it breaks the
+ * name for a filter. Offsets are relative to host.
+ */
+void host_main_label(const uint8_t *host, size_t len, size_t *off, size_t *n);
+
 #endif /* GDPI_TLS_H */

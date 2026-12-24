@@ -17,20 +17,34 @@
  * fallbacks at once, until the upstream answers again.
  */
 
+/* Fallbacks are asked tier by tier. */
+enum dnsfb_tier {
+    DNSFB_CHOSEN = 0, /* the plain server from Settings; only with encrypted DNS */
+    DNSFB_PUBLIC,     /* public resolvers */
+    DNSFB_SYSTEM,     /* the network's own resolvers */
+    DNSFB_TIERS
+};
+
 #define DNSFB_MAX_TARGETS    8
 #define DNSFB_TIMEOUT_MS     700ULL
+/* An encrypted lookup may need a new TLS connection first. */
+#define DNSFB_TIMEOUT_ENC_MS 1500ULL
 #define DNSFB_SUSPECT_AFTER  3
-/* The network's own resolvers are asked this long after the public ones. They
+/* Each tier is asked this long after the previous one. The network's resolvers
  * answer fastest but are where blocked names get a wrong address, so they must
  * not win the race against a resolver that works. */
-#define DNSFB_SYSTEM_DELAY_MS 300ULL
+#define DNSFB_TIER_DELAY_MS 300ULL
 
 /* New session: forget upstream health (the system list is kept). */
 void dnsfb_reset(void);
 /* Comma or space separated IPv4/IPv6 resolvers of the real network (port 53). */
 void dnsfb_set_system(const char *list);
-/* Fallback resolvers for one address family: public ones, or the network's own. */
-int dnsfb_targets(int family, bool system, union addr *out, int max);
+/* Encrypted DNS is the upstream: these plain servers are the first fallback.
+ * NULL turns it off. */
+void dnsfb_set_chosen(const char *dns4, int port4, const char *dns6, int port6);
+uint64_t dnsfb_timeout_ms(void);
+/* Fallback resolvers of one tier for one address family. */
+int dnsfb_targets(int family, enum dnsfb_tier tier, union addr *out, int max);
 
 void dnsfb_primary_reply(void);
 void dnsfb_primary_timeout(void);
