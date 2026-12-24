@@ -30,7 +30,7 @@ fun versionCodeFor(name: String): Int {
     return major * 1_000_000 + minor * 10_000 + patch * 100 + channel
 }
 
-val appVersionName: String = (findProperty("versionName") as String?)?.removePrefix("v") ?: "0.3.1"
+val appVersionName: String = (findProperty("versionName") as String?)?.removePrefix("v") ?: "0.4.0"
 val appVersionCode: Int = (findProperty("versionCode") as String?)?.toIntOrNull() ?: versionCodeFor(appVersionName)
 
 android {

@@ -1,10 +1,12 @@
+<img src="docs/images/logo.svg" width="96" alt="GoodbyeDPI logo">
+
 # GoodbyeDPI Android
 
 [English](README.md) | Azərbaycanca | [Русский](README.ru.md)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-10B981.svg)](LICENSE)
 
-Root tələb etməyən, açıq mənbəli sadə Android tətbiqi. Kompüterdəki [GoodbyeDPI](https://github.com/ValdikSS/GoodbyeDPI) ayarlarını (`-9` + 1253 portunda Yandex DNS) telefonda bir **AÇIQ / BAĞLI** düyməsi ilə işlədir.
+Android telefonda bloklanmış sayt və tətbiqləri bir **AÇIQ / BAĞLI** düyməsi ilə açın. Root, hesab və VPN serveri lazım deyil: hər şey telefonun özündə işləyir. Kompüterdəki [GoodbyeDPI](https://github.com/ValdikSS/GoodbyeDPI) əsasında hazırlanıb, pulsuz və açıq mənbəlidir. Dəyişikliklər: [changelog](CHANGELOG.md).
 
 Müəllif: **[@srxnvseid](https://github.com/srxnvseid)** (Said Sarukhanov · [GitHub](https://github.com/srxnvseid) · [LinkedIn](https://www.linkedin.com/in/srxnvseid))
 
@@ -18,7 +20,7 @@ Müəllif: **[@srxnvseid](https://github.com/srxnvseid)** (Said Sarukhanov · [G
 
 ## Quraşdırma
 
-1. [Releases](https://github.com/srxnvseid/goodbyedpi-android/releases) bölməsindən **`GoodbyeDPI-v0.3.0-universal.apk`** faylını yükləyin (bütün telefonlarda işləyir; daha kiçik fayl üçün `arm64-v8a` seçə bilərsiniz).
+1. [Releases](https://github.com/srxnvseid/goodbyedpi-android/releases) bölməsindən **`GoodbyeDPI-v0.4.0-universal.apk`** faylını yükləyin (bütün telefonlarda işləyir; daha kiçik fayl üçün `arm64-v8a` seçə bilərsiniz).
 2. Faylı açıb quraşdırın (lazım gələrsə naməlum mənbələrdən quraşdırmaya icazə verin).
 
 ## İstifadə qaydası
@@ -41,10 +43,14 @@ Android ayarlarında **Şəxsi DNS** konkret ünvana qoşuludursa, sistem tətbi
 
 v0.3.0-dan tətbiq bu problemi özü həll edir:
 
-- **Uyğunluq rejimi.** Saxta paket köhnə və bəzi istehsalçı nüvələrində (məs. bəzi MediaTek / Xiaomi telefonları) düzgün işləmirdi və bütün HTTPS saytları açılmırdı. Belə telefonlarda tətbiq saxta paketi avtomatik söndürür; status sətrində **uyğunluq rejimi** görünür.
+- **Uyğunluq rejimi.** Saxta paket bəzi köhnə telefonlarda düzgün işləmir və HTTPS saytları açılmır. v0.4.0-dan tətbiq qoruma açılanda bunu telefonda yoxlayır və yalnız işləmirsə söndürür; status sətrində **uyğunluq rejimi** görünür.
 - **DNS ehtiyatı.** Seçilmiş DNS serveri şəbəkənizdə cavab vermirsə, sorğular bir saniyə ərzində Cloudflare / Google DNS-ə və şəbəkənin öz DNS-inə göndərilir.
 
 Yenə açılmırsa, **Ayarlar → Bağlantı → Keçid rejimi** bölməsində **Alternativ** və ya **Sürətli** seçin.
+
+## Oyun qoşulmursa
+
+**Ayarlar → Qoşulma → Qorumasız tətbiqlər**. Oyunu seçin, qorumanı söndürüb yenidən yandırın. Oyun birbaşa, öz adi pinqi ilə qoşulacaq. Oyunun özü ölkənizdə bloklanıbsa, onu siyahıya əlavə etməyin. v0.1.0 birbaşa yenilənmir (imza açarı fərqlidir): əvvəlcə onu bir dəfə silin.
 
 ## Sayt açılmırsa (Əlavə ayarlar)
 

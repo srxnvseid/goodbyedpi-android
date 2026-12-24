@@ -1,24 +1,26 @@
+<img src="docs/images/logo.svg" width="96" alt="GoodbyeDPI logo">
+
 # GoodbyeDPI Android
 
 English | [Azərbaycanca](README.az.md) | [Русский](README.ru.md)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-10B981.svg)](LICENSE)
 
-An open-source, no-root Android app that brings the desktop [GoodbyeDPI](https://github.com/ValdikSS/GoodbyeDPI) setup (`-9` + Yandex DNS on port 1253) to your phone with one **ON / OFF** button.
+Open blocked sites and apps on your Android phone with one **ON / OFF** button. No root, no account and no VPN server: everything runs on your phone, based on the desktop [GoodbyeDPI](https://github.com/ValdikSS/GoodbyeDPI). Free and open source. See what changed in the [changelog](CHANGELOG.md).
 
 By **[@srxnvseid](https://github.com/srxnvseid)** (Said Sarukhanov · [GitHub](https://github.com/srxnvseid) · [LinkedIn](https://www.linkedin.com/in/srxnvseid))
 
 ## What it does
 
-- Splits and reorders the first packet of each TLS/HTTP connection (`-9` behavior).
-- Sends a low-TTL fake packet before the real request.
-- Blocks QUIC (UDP port 443) so browsers and YouTube fall back to TCP.
-- Redirects DNS queries to Yandex DNS (`77.88.8.8` and `2a02:6b8::feed:0ff`) on port 1253.
+- Hides the site name from filters by splitting the first packet of each connection, with a decoy packet where the phone supports it.
+- Leaves game, voice and chat servers on the simpler v0.1 connection, and falls back to it for servers that refuse the new one.
+- Refuses QUIC (UDP port 443) so browsers and YouTube use normal HTTPS, which can be unblocked.
+- Sends DNS to Yandex, Quad9 or OpenDNS on ports that networks rarely intercept, with backup servers.
 - Runs completely locally on your phone using Android's `VpnService` — your traffic is never routed through a third-party VPN server.
 
 ## Install
 
-1. Download **`GoodbyeDPI-v0.3.0-universal.apk`** from [Releases](https://github.com/srxnvseid/goodbyedpi-android/releases) (works on any Android 7.0+ phone; or pick `arm64-v8a` for a smaller file).
+1. Download **`GoodbyeDPI-v0.4.0-universal.apk`** from [Releases](https://github.com/srxnvseid/goodbyedpi-android/releases) (works on any Android 7.0+ phone; or pick `arm64-v8a` for a smaller file).
 2. Open the APK and install it (allow installing from unknown sources if prompted).
 
 ## How to use
@@ -45,10 +47,14 @@ The app updates itself from [GitHub Releases](https://github.com/srxnvseid/goodb
 
 Since v0.3.0 the app fixes the two causes of "protection is on but nothing opens" by itself:
 
-- **Compatibility mode.** The decoy packet relies on a kernel feature that older or some vendor kernels (Android 9/10 era, some MediaTek and Xiaomi builds) do not provide; there the decoy reached the server instead of the real handshake and every HTTPS site failed. The app now switches the decoy off on those kernels, and on any phone where handshakes keep failing with it. The status line then shows **compatibility mode**; split, disorder and handshake split keep unblocking sites.
+- **Compatibility mode.** The decoy packet does not work on some older or vendor kernels; there it reached the server instead of the real handshake and every HTTPS site failed. Since v0.4.0 the app tests it on your phone when protection starts, and switches it off only if handshakes fail with it. The status line then shows **compatibility mode**; the other methods keep unblocking sites.
 - **DNS failover.** If the chosen DNS server does not answer on your network, lookups go to Cloudflare / Google DNS and your network's own DNS within a second, so names keep resolving.
 
 If pages still don't open, pick **Alternative** or **Fast** below and turn protection OFF and ON.
+
+## If a game does not connect
+
+**Settings → Connection → Apps without protection**. Add the game and turn protection OFF and ON. It then connects directly, with its normal ping. A game that is itself blocked in your country needs protection, so leave it off the list. v0.1.0 cannot update in place (different signing key): uninstall it once first.
 
 ## If a site does not open (Bypass mode and Advanced settings)
 

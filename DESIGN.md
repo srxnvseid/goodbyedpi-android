@@ -30,6 +30,13 @@ Rules:
 - Emerald means "on / ready". Do not use it for decoration.
 - Warnings use a full border (`warning_border`), never a one-sided accent bar.
 
+## Logo
+
+A single-line **G** with one dot leaving it: the packet that got out. Emerald
+`accent` ring, `text_primary` dot, flat `surface_base` background; no gradients,
+shields or bolts. Sources: `drawable/ic_launcher_*.xml`, `drawable/ic_mark.xml`
+(notification, tile, header; one colour) and `docs/images/logo.svg`.
+
 ## Typography
 
 One family: system sans (Roboto). `sans-serif-medium` for emphasis.

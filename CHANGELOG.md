@@ -1,0 +1,30 @@
+# Changelog
+
+Full notes for each version: [Releases](https://github.com/srxnvseid/goodbyedpi-android/releases).
+
+## 0.4.0 - 2026-12-24
+
+### Fixed
+- Decoy packet switched off on every kernel older than 4.17, even where it works. It is now tested on the phone at start.
+- Hostname and TLS-record splitting applied to game, voice and chat ports. Ports other than 80 and 443 use the v0.1 handshake again.
+- Servers that refuse the split handshake stayed unreachable. The next connection now uses the v0.1 handshake.
+- Updates went unnoticed when GitHub's API limit was used up, which happens on shared mobile networks.
+- The operator's DNS could win the race against the backup DNS servers.
+
+### Added
+- Settings → Connection → Apps without protection.
+- In-app update notice when the phone does not allow notifications.
+- New releases are noticed within minutes while protection is on.
+- New logo.
+
+## 0.3.0 - 2026-12-13
+- Compatibility mode and DNS failover for older phones.
+
+## 0.2.1 - 2026-12-13
+- Turn off button in the notification, Quick Settings tile shortcut.
+
+## 0.2.0 - 2026-12-13
+- Updates inside the app, bypass modes, DNS choice, new design. First version signed with the release key: v0.1.0 must be uninstalled first.
+
+## 0.1.0 - 2026-12-12
+- First release.
