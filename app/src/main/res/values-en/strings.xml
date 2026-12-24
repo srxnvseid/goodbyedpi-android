@@ -58,7 +58,7 @@
     <string name="bypass_alternative">Alternative</string>
     <string name="bypass_classic">Classic (v0.1)</string>
     <string name="bypass_custom">Custom</string>
-    <string name="bypass_standard_desc">Hides the site name from the filter in three ways. Best choice for most networks.</string>
+    <string name="bypass_standard_desc">Hides the site name from the filter in three ways. For strict networks; new connections start a little slower.</string>
     <string name="bypass_fast_desc">Pages start faster with less packet loss. Switch back to Standard if a site stops opening.</string>
     <string name="bypass_alternative_desc">Try this if the search app, video or some sites don\'t open with Standard.</string>
     <string name="bypass_classic_desc">Works exactly like v0.1 (GoodbyeDPI -9 on a computer).</string>
