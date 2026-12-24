@@ -1,22 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="40dp"
-    android:height="40dp"
-    android:viewportWidth="64"
-    android:viewportHeight="64">
-    <!-- "G" for GoodbyeDPI; its bar is an arrow leaving. Colours shared with Saygac and Seyf. -->
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
     <path
         android:fillColor="#1D1B2E"
-        android:pathData="M17,4H47A13,13 0 0,1 60,17V47A13,13 0 0,1 47,60H17A13,13 0 0,1 4,47V17A13,13 0 0,1 17,4Z" />
+        android:pathData="M11,2H37A9,9 0 0,1 46,11V37A9,9 0 0,1 37,46H11A9,9 0 0,1 2,37V11A9,9 0 0,1 11,2Z" />
     <path
-        android:pathData="M42.5,17.5A18,18 0 1,0 42.5,46.5"
-        android:strokeWidth="5"
+        android:pathData="M28.67,16.52A11.6,11.6 0 1,0 31.4,24H22.99"
+        android:strokeWidth="4.87"
         android:strokeColor="#A99BFF"
         android:strokeLineCap="round"
         android:strokeLineJoin="round" />
     <path
-        android:pathData="M29,32H49M43,25.5L49.5,32L43,38.5"
-        android:strokeWidth="4"
+        android:pathData="M39.23,24h0.01"
+        android:strokeWidth="4.87"
         android:strokeColor="#F3F0FF"
         android:strokeLineCap="round"
         android:strokeLineJoin="round" />

@@ -16,7 +16,7 @@ Full notes for each version: [Releases](https://github.com/srxnvseid/goodbyedpi-
 - Settings → Advanced → Diagnostic report, without browsing history.
 
 ### Changed
-- New logo in the style of Saygac and Seyf.
+- Logo colours: violet on dark indigo, like Saygac and Seyf.
 
 ## 0.4.0 - 2026-12-24
 

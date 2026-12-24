@@ -32,12 +32,12 @@ Rules:
 
 ## Logo
 
-A **G** whose crossbar is an arrow leaving it: the packet that got out. Drawn like
-its siblings Saygac and Seyf: 64-unit tile, `#1d1b2e` background with radius 13,
-`#a99bff` main stroke, `#f3f0ff` detail. No gradients, shields or bolts. The app
-itself stays emerald. Sources: `drawable/ic_launcher_*.xml`, `drawable/ic_logo.xml`
-(header), `drawable/ic_mark.xml` (notification, tile; one colour) and
-`docs/images/logo.svg`.
+A single-line **G** with one dot leaving it: the packet that got out. Same tile and
+colours as Saygac and Seyf: `#1d1b2e` background, `#a99bff` main stroke, `#f3f0ff`
+detail; no gradients, shields or bolts. These colours belong to the logo only, the
+app itself stays emerald. Sources: `drawable/ic_launcher_*.xml`,
+`drawable/ic_logo.xml` (header), `drawable/ic_mark.xml` (notification, tile; one
+colour) and `docs/images/logo.svg`.
 
 ## Typography
 

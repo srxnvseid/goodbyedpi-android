@@ -8,14 +8,14 @@
         android:fillColor="#1D1B2E"
         android:pathData="M11,2H37A9,9 0 0,1 46,11V37A9,9 0 0,1 37,46H11A9,9 0 0,1 2,37V11A9,9 0 0,1 11,2Z" />
     <path
-        android:pathData="M32.09,12.83A13.86,13.86 0 1,0 32.09,35.16"
-        android:strokeWidth="3.85"
+        android:pathData="M28.67,16.52A11.6,11.6 0 1,0 31.4,24H22.99"
+        android:strokeWidth="4.87"
         android:strokeColor="#A99BFF"
         android:strokeLineCap="round"
         android:strokeLineJoin="round" />
     <path
-        android:pathData="M21.69,24H37.09M32.47,19L37.48,24L32.47,29"
-        android:strokeWidth="3.08"
+        android:pathData="M39.23,24h0.01"
+        android:strokeWidth="4.87"
         android:strokeColor="#F3F0FF"
         android:strokeLineCap="round"
         android:strokeLineJoin="round" />
