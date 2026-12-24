@@ -1,5 +1,7 @@
 package io.github.srxnvseid.goodbyedpi
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings as AndroidSettings
@@ -15,6 +17,7 @@ import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.SwitchPreferenceCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.github.srxnvseid.goodbyedpi.update.UpdateChecker
 import io.github.srxnvseid.goodbyedpi.update.UpdatePolicy
 import io.github.srxnvseid.goodbyedpi.update.UpdatePrefs
@@ -73,6 +76,11 @@ class SettingsActivity : AppCompatActivity() {
                     true
                 }
                 updateAdvancedEnabled(pref.value)
+            }
+
+            findPreference<Preference>("diagnostics")?.setOnPreferenceClickListener {
+                showReport()
+                true
             }
 
             findPreference<ListPreference>(Settings.KEY_DNS_SERVER)?.let { pref ->
@@ -176,8 +184,28 @@ class SettingsActivity : AppCompatActivity() {
                 getString(R.string.version_tag_format, current) + " · " + status
         }
 
+        /** The text is shown before it goes anywhere; the user chooses where. */
+        private fun showReport() {
+            val ctx = context ?: return
+            val text = Diagnostics.report(ctx)
+            MaterialAlertDialogBuilder(ctx)
+                .setTitle(R.string.pref_diagnostics)
+                .setMessage(text)
+                .setPositiveButton(R.string.share) { _, _ ->
+                    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+                    startActivity(Intent.createChooser(send, null))
+                }
+                .setNeutralButton(R.string.copy) { _, _ ->
+                    ctx.getSystemService(ClipboardManager::class.java)
+                        ?.setPrimaryClip(ClipData.newPlainText("GoodbyeDPI", text))
+                }
+                .setNegativeButton(R.string.close, null)
+                .show()
+        }
+
         private fun bypassSummary(mode: String?): String = getString(
             when (mode) {
+                BypassProfile.AUTO -> R.string.bypass_auto_desc
                 BypassProfile.FAST -> R.string.bypass_fast_desc
                 BypassProfile.ALTERNATIVE -> R.string.bypass_alternative_desc
                 BypassProfile.CLASSIC -> R.string.bypass_classic_desc
@@ -198,8 +226,20 @@ class SettingsActivity : AppCompatActivity() {
 
         private fun engineSummary(): String {
             val settings = Settings(requireContext())
-            val p = settings.profile
+            val p = DpiVpnService.activeProfile ?: settings.profile
             val parts = ArrayList<String>()
+            if (settings.bypassMode == BypassProfile.AUTO) {
+                parts.add(
+                    getString(R.string.bypass_auto) + ": " + getString(
+                        when (p.mode) {
+                            BypassProfile.FAST -> R.string.bypass_fast
+                            BypassProfile.ALTERNATIVE -> R.string.bypass_alternative
+                            BypassProfile.CLASSIC -> R.string.bypass_classic
+                            else -> R.string.bypass_standard
+                        }
+                    )
+                )
+            }
             parts.add(
                 if (p.hostSplit) getString(R.string.engine_host_split)
                 else getString(R.string.engine_split_format, p.splitPos)
@@ -210,6 +250,8 @@ class SettingsActivity : AppCompatActivity() {
                 if (p.fakeOn) getString(R.string.engine_fake_ttl_format, p.fakeTtl)
                 else getString(R.string.engine_fake_off)
             )
+            if (p.vary) parts.add(getString(R.string.engine_vary))
+            if (settings.encryptedDns) parts.add(getString(R.string.pref_encrypted_dns))
             parts.add("DNS " + settings.dnsServer.label)
             parts.add(getString(R.string.engine_quic))
             return parts.joinToString(" · ")

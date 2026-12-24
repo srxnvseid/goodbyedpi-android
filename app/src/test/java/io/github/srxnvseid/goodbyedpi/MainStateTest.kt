@@ -55,7 +55,7 @@ class MainStateTest {
         assertFalse(settings.autostart)
         assertTrue(settings.autoUpdateCheck)
         assertFalse(settings.includePrereleases)
-        assertEquals(BypassProfile.STANDARD, settings.bypassMode)
+        assertEquals(BypassProfile.AUTO, settings.bypassMode)
         assertEquals(BypassProfile.STANDARD_PROFILE, settings.profile)
     }
 

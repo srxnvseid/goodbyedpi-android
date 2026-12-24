@@ -10,6 +10,8 @@ package io.github.srxnvseid.goodbyedpi
  *   site name (defeats filters that reassemble TCP but read one record).
  * - [disorder]: first part is sent so it arrives after the rest.
  * - [fakeOn]/[fakeTtl]: send a decoy handshake that expires before the server.
+ * - [vary]: a new decoy and a new cut on every connection, so there is no fixed
+ *   pattern a provider could block.
  */
 data class BypassProfile(
     val mode: String,
@@ -18,18 +20,21 @@ data class BypassProfile(
     val fakeTtl: Int,
     val disorder: Boolean = true,
     val tlsrec: Boolean = false,
-    val hostSplit: Boolean = false
+    val hostSplit: Boolean = false,
+    val vary: Boolean = true
 ) {
     companion object {
+        /** Finds the best of the other presets for each network, see [AutoMode]. */
+        const val AUTO = "auto"
         const val STANDARD = "standard"
         const val FAST = "fast"
         const val ALTERNATIVE = "alternative"
         const val CLASSIC = "classic"
         const val CUSTOM = "custom"
 
-        val MODES = listOf(STANDARD, FAST, ALTERNATIVE, CLASSIC, CUSTOM)
+        val MODES = listOf(AUTO, STANDARD, FAST, ALTERNATIVE, CLASSIC, CUSTOM)
 
-        /** Recommended: hides the site name three ways, plus the decoy from `-9`. */
+        /** Hides the site name three ways, plus the decoy from `-9`. */
         val STANDARD_PROFILE = BypassProfile(
             STANDARD, LaptopConfig.SPLIT_POS, LaptopConfig.FAKE, LaptopConfig.FAKE_TTL,
             disorder = true, tlsrec = true, hostSplit = true
@@ -53,7 +58,7 @@ data class BypassProfile(
         /** Exactly what v0.1 did (desktop `-9`). */
         val CLASSIC_PROFILE = BypassProfile(
             CLASSIC, LaptopConfig.SPLIT_POS, LaptopConfig.FAKE, LaptopConfig.FAKE_TTL,
-            disorder = true, tlsrec = false, hostSplit = false
+            disorder = true, tlsrec = false, hostSplit = false, vary = false
         )
 
         fun resolve(

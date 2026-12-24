@@ -17,8 +17,27 @@ object Native {
         dns4: String,
         dns4Port: Int,
         dns6: String,
-        dns6Port: Int
+        dns6Port: Int,
+        vary: Boolean,
+        encDnsPort: Int
     ): Int
+
+    /** Change the bypass methods of the running engine. The decoy check starts over. */
+    external fun setProfile(
+        splitPos: Int,
+        fakeOn: Boolean,
+        fakeTtl: Int,
+        disorder: Boolean,
+        tlsrec: Boolean,
+        hostSplit: Boolean,
+        vary: Boolean
+    )
+
+    /** New network: forget that the upstream DNS did or did not answer. */
+    external fun dnsForgetHealth()
+
+    /** Counters in the order of [Diagnostics.statLines]. */
+    external fun stats(): IntArray
 
     external fun engineStop()
 

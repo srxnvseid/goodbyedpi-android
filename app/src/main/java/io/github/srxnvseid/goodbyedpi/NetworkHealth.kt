@@ -8,10 +8,6 @@ import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.InetSocketAddress
-import java.net.Proxy
-import java.net.Socket
-import javax.net.ssl.SSLSocket
-import javax.net.ssl.SSLSocketFactory
 
 /** Engine-side decoy state, mirrors engine/guard.h. */
 enum class FakeState {
@@ -107,51 +103,63 @@ object NetworkHealth {
      * Ask the chosen upstream DNS directly (this app is outside the tunnel).
      * False means it did not answer: the network probably drops that port.
      */
-    fun dnsReachable(server: String, port: Int, timeoutMs: Int = 1500, tries: Int = 2): Boolean {
-        repeat(tries) { attempt ->
-            try {
-                DatagramSocket().use { sock ->
-                    sock.soTimeout = timeoutMs
-                    val id = (0x4000 + attempt * 7919 + (System.nanoTime() and 0x3FFF).toInt()) and 0xFFFF
-                    val q = buildDnsQuery("www.google.com", id)
-                    val addr = InetSocketAddress(InetAddress.getByName(server), port)
-                    sock.send(DatagramPacket(q, q.size, addr))
-                    val buf = ByteArray(1500)
-                    val deadline = System.currentTimeMillis() + timeoutMs
-                    while (System.currentTimeMillis() < deadline) {
-                        val p = DatagramPacket(buf, buf.size)
-                        sock.receive(p)
-                        if (isDnsReplyFor(buf, p.length, id)) return true
-                    }
+    fun dnsReachable(server: String, port: Int, timeoutMs: Int = 1500, tries: Int = 2): Boolean =
+        (1..tries).any { askUdp(server, port, "www.google.com", timeoutMs) != null }
+
+    private fun askUdp(server: String, port: Int, host: String, timeoutMs: Int): ByteArray? {
+        try {
+            DatagramSocket().use { sock ->
+                sock.soTimeout = timeoutMs
+                val id = (System.nanoTime() and 0xFFFF).toInt()
+                val q = buildDnsQuery(host, id)
+                sock.send(DatagramPacket(q, q.size, InetSocketAddress(InetAddress.getByName(server), port)))
+                val buf = ByteArray(1500)
+                val deadline = System.currentTimeMillis() + timeoutMs
+                while (System.currentTimeMillis() < deadline) {
+                    val p = DatagramPacket(buf, buf.size)
+                    sock.receive(p)
+                    if (isDnsReplyFor(buf, p.length, id)) return buf.copyOf(p.length)
                 }
-            } catch (_: Exception) {
             }
+        } catch (_: Exception) {
         }
-        return false
+        return null
+    }
+
+    /** Addresses of [host] from [doh] or the chosen [plain] server, not from the network. */
+    fun resolve(host: String, doh: DohClient?, plain: DnsServer): List<InetAddress> {
+        doh?.lookup(host)?.takeIf { it.isNotEmpty() }?.let { return it }
+        askUdp(plain.ipv4, plain.port, host, 1500)?.let(::dnsAddresses)
+            ?.takeIf { it.isNotEmpty() }?.let { return it }
+        return try {
+            InetAddress.getAllByName(host).filter { it.address.size == 4 }
+        } catch (_: Exception) {
+            emptyList()
+        }
     }
 
     /**
-     * One TLS handshake through the engine (SOCKS5 on 127.0.0.1:[socksPort]).
-     * It exercises the same split/decoy path a browser uses, so a broken decoy
-     * is noticed by the engine's guard before the user opens a page.
+     * Open [host] through the engine: TLS handshake with a valid certificate and
+     * the first byte of a page. With [trial] only that profile's methods are
+     * used; without it the engine's decoy guard learns from the result.
      */
-    fun tlsThroughEngine(socksPort: Int, host: String, timeoutMs: Int = 6000): Boolean {
+    fun opens(
+        socksPort: Int,
+        host: String,
+        addresses: List<InetAddress>,
+        timeoutMs: Int = 4000,
+        trial: BypassProfile? = null
+    ): Boolean {
+        val ip = addresses.firstOrNull() ?: return false
         return try {
-            val target = InetAddress.getAllByName(host).firstOrNull { it.address.size == 4 }
-                ?: InetAddress.getByName(host)
-            val proxy = Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", socksPort))
-            Socket(proxy).use { raw ->
-                raw.soTimeout = timeoutMs
-                raw.connect(InetSocketAddress(target, 443), timeoutMs)
-                val factory = SSLSocketFactory.getDefault() as SSLSocketFactory
-                (factory.createSocket(raw, host, 443, true) as SSLSocket).use { tls ->
-                    tls.soTimeout = timeoutMs
-                    tls.startHandshake()
-                    true
-                }
+            EngineSocket.tls(EngineSocket.connect(socksPort, ip, 443, timeoutMs, trial), host).use { tls ->
+                tls.outputStream.write(
+                    "HEAD / HTTP/1.1\r\nHost: $host\r\nConnection: close\r\n\r\n".toByteArray()
+                )
+                tls.inputStream.read() >= 0
             }
         } catch (e: Exception) {
-            Log.i(TAG, "self-test $host failed: ${e.javaClass.simpleName}: ${e.message}")
+            Log.i(TAG, "test $host (${trial?.mode ?: "live"}): ${e.javaClass.simpleName}: ${e.message}")
             false
         }
     }

@@ -25,7 +25,7 @@ class BypassAndUiTest {
         val standard = BypassProfile.STANDARD_PROFILE
         assertTrue(standard.fakeOn && standard.tlsrec && standard.hostSplit && standard.disorder)
         val classic = BypassProfile.resolve(BypassProfile.CLASSIC, 9, false, 3)
-        assertEquals(BypassProfile(BypassProfile.CLASSIC, 2, true, 8, true, false, false), classic)
+        assertEquals(BypassProfile(BypassProfile.CLASSIC, 2, true, 8, true, false, false, vary = false), classic)
     }
 
     @Test

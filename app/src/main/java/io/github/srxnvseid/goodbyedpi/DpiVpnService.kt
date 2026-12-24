@@ -11,8 +11,6 @@ import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
-import android.net.NetworkCapabilities
-import android.net.NetworkRequest
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
@@ -21,11 +19,13 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.util.concurrent.Callable
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 
@@ -108,6 +108,12 @@ class DpiVpnService : VpnService() {
     private var engineThread: Thread? = null
     private var tunnelThread: Thread? = null
     private var netCallback: ConnectivityManager.NetworkCallback? = null
+    private var dnsProxy: DnsProxy? = null
+    private var tuner: ScheduledExecutorService? = null
+    /** Goes up on every network change and stop: older checks give up. */
+    private val tuneRound = AtomicInteger()
+    @Volatile
+    private var tunedNetwork: String? = null
     @Volatile
     private var updateProbe: ScheduledExecutorService? = null
 
@@ -156,19 +162,22 @@ class DpiVpnService : VpnService() {
 
             val settings = Settings(this)
             val port = LaptopConfig.SOCKS_PORT
-            val profile = settings.profile
-            val splitPos = profile.splitPos
-            val fakeOn = profile.fakeOn
-            val fakeTtl = profile.fakeTtl
+            val network = NetworkKey.current(this)
+            val profile = startProfile(settings, network)
             val ipv6 = NetworkCheck.effectiveIpv6(this, settings.ipv6)
 
             val dns = settings.dnsServer
+            val proxy = if (settings.encryptedDns) startDnsProxy(port) else null
+            dnsProxy = proxy
+            activeProfileValue.set(profile)
+            DiagLog.add("start: mode ${settings.bypassMode}, using ${profile.mode}")
 
             val eThread = Thread({
                 val rc = Native.engineRun(
-                    port, splitPos, fakeOn, fakeTtl, ipv6,
+                    port, profile.splitPos, profile.fakeOn, profile.fakeTtl, ipv6,
                     profile.disorder, profile.tlsrec, profile.hostSplit,
-                    dns.ipv4, dns.port, dns.ipv6, dns.port
+                    dns.ipv4, dns.port, dns.ipv6, dns.port,
+                    profile.vary, proxy?.port ?: 0
                 )
                 Log.i(TAG, "engineRun exited with $rc")
                 onNativeThreadExited()
@@ -177,6 +186,7 @@ class DpiVpnService : VpnService() {
             eThread.start()
 
             if (!waitForPort(port, 3000L) || stopping.get()) {
+                DiagLog.add("engine did not start")
                 Log.e(TAG, "Engine failed to bind port $port within 3s (or stopped)")
                 cleanupLocked()
                 setRunning(false)
@@ -196,6 +206,7 @@ class DpiVpnService : VpnService() {
             configureBuilder(RealVpnBuilder(builder), ipv6 = ipv6, own = packageName, excludedApps = settings.excludedApps)
             val tun = builder.establish()
             if (tun == null || stopping.get()) {
+                DiagLog.add("Android refused the VPN")
                 Log.e(TAG, "VpnService.Builder.establish() returned null (or stopped)")
                 try {
                     tun?.close()
@@ -229,8 +240,10 @@ class DpiVpnService : VpnService() {
             showOnNotification()
             startUpdateProbe()
             requestTileUpdate()
+            tunedNetwork = network
+            tuner = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "gdpi-tune") }
+            scheduleTune(0L, firstRun = true)
             watchNetworks()
-            startSelfTest(port, dns, profile.fakeOn)
         }
     }
 
@@ -242,7 +255,8 @@ class DpiVpnService : VpnService() {
     private fun tryDecoyOnOldKernel(port: Int) {
         for (host in SELF_TEST_HOSTS) {
             if (stopping.get() || !Native.fakeOnTrial()) return
-            val ok = NetworkHealth.tlsThroughEngine(port, host, timeoutMs = 2000)
+            val ips = NetworkHealth.resolve(host, doh, Settings(this).dnsServer)
+            val ok = NetworkHealth.opens(port, host, ips, timeoutMs = 2000)
             Log.i(TAG, "old kernel, decoy trial $host: ${if (ok) "ok" else "failed"}")
         }
     }
@@ -257,24 +271,23 @@ class DpiVpnService : VpnService() {
         }
     }
 
-    /** Keep the DNS fallback list current when Wi-Fi / mobile data change. */
+    /** The app itself is outside the tunnel, so its default network is the real one. */
     private fun watchNetworks() {
         val cm = getSystemService(ConnectivityManager::class.java) ?: return
         val cb = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) {
-                if (running.get()) pushSystemDns()
-            }
+            override fun onAvailable(network: Network) = changed()
 
-            override fun onLinkPropertiesChanged(network: Network, lp: LinkProperties) {
-                if (running.get()) pushSystemDns()
+            override fun onLinkPropertiesChanged(network: Network, lp: LinkProperties) = changed()
+
+            private fun changed() {
+                if (!running.get()) return
+                pushSystemDns()
+                // Addresses arrive in several steps; look once they have settled.
+                scheduleTune(1500L, firstRun = false)
             }
         }
         try {
-            // The default request excludes VPNs (NOT_VPN), so this sees real networks only.
-            val req = NetworkRequest.Builder()
-                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                .build()
-            cm.registerNetworkCallback(req, cb)
+            cm.registerDefaultNetworkCallback(cb)
             netCallback = cb
         } catch (e: Exception) {
             Log.w(TAG, "cannot watch networks", e)
@@ -290,39 +303,126 @@ class DpiVpnService : VpnService() {
         }
     }
 
-    /**
-     * Background checks right after start, so problems are fixed before the
-     * user opens a page:
-     *  1. Does the upstream DNS answer on this network? If not, the engine
-     *     sends every lookup to the fallback resolvers at once.
-     *  2. A few TLS handshakes through the engine. If the decoy breaks them
-     *     (older kernels / some phones), the engine's guard switches it off.
-     */
-    private fun startSelfTest(port: Int, dns: DnsServer, fakeOn: Boolean) {
-        Thread({
-            try {
-                if (!NetworkHealth.dnsReachable(dns.ipv4, dns.port)) {
-                    Log.w(TAG, "upstream DNS ${dns.label} did not answer; using fallbacks")
-                    if (running.get()) Native.dnsPrimaryUnreachable()
-                }
-                if (fakeOn) {
-                    for (host in SELF_TEST_HOSTS) {
-                        if (!running.get() || stopping.get()) break
-                        if (FakeState.fromCode(Native.fakeState()) != FakeState.ACTIVE) break
-                        val ok = NetworkHealth.tlsThroughEngine(port, host)
-                        Log.i(TAG, "self-test $host: ${if (ok) "ok" else "failed"}")
+    /** The profile to start with: in auto mode, what worked on this network before. */
+    private fun startProfile(settings: Settings, network: String?): BypassProfile {
+        if (settings.bypassMode != BypassProfile.AUTO) return settings.profile
+        val known = network?.let { AutoMode.remembered(this, it) }
+        return AutoMode.profile(known?.mode ?: AutoMode.CANDIDATES.first())
+    }
+
+    private fun startDnsProxy(port: Int): DnsProxy? = try {
+        val client = DohClient(port)
+        client.onUnreachable = { if (running.get()) Native.dnsPrimaryUnreachable() }
+        DnsProxy(client).also {
+            it.start()
+            doh = client
+        }
+    } catch (e: Exception) {
+        Log.w(TAG, "no local DNS proxy", e)
+        DiagLog.add("encrypted DNS could not start: ${e.javaClass.simpleName}")
+        null
+    }
+
+    private fun scheduleTune(delayMs: Long, firstRun: Boolean) {
+        try {
+            tuner?.schedule({
+                try {
+                    val network = NetworkKey.current(this)
+                    if (firstRun || (network != null && network != tunedNetwork)) {
+                        tunedNetwork = network
+                        tune(tuneRound.incrementAndGet(), network, firstRun)
                     }
+                } catch (e: Throwable) {
+                    Log.w(TAG, "network check failed", e)
+                    DiagLog.add("network check failed: ${e.javaClass.simpleName}")
                 }
-                if (running.get()) {
-                    val fs = FakeState.fromCode(Native.fakeState())
-                    Log.i(TAG, "decoy state after self-test: $fs")
-                    fakeStateValue.set(fs)
-                    showOnNotification()
-                }
-            } catch (e: Throwable) {
-                Log.w(TAG, "self-test error", e)
-            }
-        }, "gdpi-selftest").apply { isDaemon = true }.start()
+            }, delayMs, TimeUnit.MILLISECONDS)
+        } catch (_: java.util.concurrent.RejectedExecutionException) {
+        }
+    }
+
+    /**
+     * Fit the engine to the current network, right after start and whenever the
+     * phone moves to another one:
+     *  1. Does the DNS upstream answer? If not, lookups go to the backups at once.
+     *  2. Auto mode: which preset opens the most test sites?
+     *  3. Other modes: does the decoy break handshakes here? It depends on the
+     *     network device as well as the phone, so a new network needs a new
+     *     check, and apps go without the decoy until it has passed.
+     */
+    private fun tune(round: Int, network: String?, firstRun: Boolean) {
+        val settings = Settings(this)
+        val auto = settings.bypassMode == BypassProfile.AUTO
+        val start = startProfile(settings, network)
+        fun stale() = round != tuneRound.get() || !running.get() || stopping.get()
+
+        if (!firstRun) {
+            DiagLog.add("network changed, checking again")
+            applyProfile(start.copy(fakeOn = false))
+            doh?.reset()
+            Native.dnsForgetHealth()
+        }
+        val dns = settings.dnsServer
+        val dnsOk = doh?.warmUp() ?: NetworkHealth.dnsReachable(dns.ipv4, dns.port)
+        if (stale()) return
+        if (!dnsOk) {
+            DiagLog.add("first DNS choice did not answer")
+            Native.dnsPrimaryUnreachable()
+        }
+
+        val hosts = if (auto) AutoMode.HOSTS else SELF_TEST_HOSTS
+        val sites = inParallel(hosts) { it to NetworkHealth.resolve(it, doh, dns) }.toMap()
+        fun score(p: BypassProfile): Int? {
+            if (stale()) return null
+            val n = inParallel(hosts) { h ->
+                (1..2).any { !stale() && NetworkHealth.opens(LaptopConfig.SOCKS_PORT, h, sites[h].orEmpty(), trial = p) }
+            }.count { it }
+            if (stale()) return null
+            DiagLog.add("test ${p.mode}${if (p.fakeOn) "" else " without decoy"}: $n of ${hosts.size} sites")
+            return n
+        }
+
+        var decoyBroken = false
+        val chosen = if (auto) {
+            val known = network?.let { AutoMode.remembered(this, it) }
+            val found = AutoMode.search(known, hosts.size, System.currentTimeMillis()) { score(AutoMode.profile(it)) }
+            if (stale()) return
+            if (found != null && network != null) AutoMode.remember(this, network, found)
+            found?.let { AutoMode.profile(it.mode) } ?: start
+        } else if (start.fakeOn && score(start) == 0) {
+            val plain = start.copy(fakeOn = false)
+            // Nothing opens without it either: offline, so keep it and let the guard watch.
+            decoyBroken = (score(plain) ?: return) > 0
+            if (decoyBroken) plain else start
+        } else {
+            start
+        }
+        if (stale()) return
+        if (chosen != activeProfileValue.get()) applyProfile(chosen)
+        decoyOff.set(decoyBroken)
+        // The engine takes a new profile within 200 ms; its answer is stale before that.
+        Thread.sleep(400L)
+        if (stale()) return
+        val fs = liveFakeState()
+        doh?.retryEngine()
+        DiagLog.add("using ${chosen.mode}, decoy ${Diagnostics.decoyText(fs)}")
+        Log.i(TAG, "tuned: ${chosen.mode}, decoy $fs")
+        fakeStateValue.set(fs)
+        showOnNotification()
+    }
+
+    private fun applyProfile(p: BypassProfile) {
+        activeProfileValue.set(p)
+        Native.setProfile(p.splitPos, p.fakeOn, p.fakeTtl, p.disorder, p.tlsrec, p.hostSplit, p.vary)
+    }
+
+    private fun <A, B> inParallel(items: List<A>, block: (A) -> B): List<B> {
+        val pool = Executors.newFixedThreadPool(items.size)
+        try {
+            return pool.invokeAll(items.map { Callable { block(it) } }).map { it.get() }
+        } finally {
+            pool.shutdownNow()
+        }
     }
 
     private fun onNativeThreadExited() {
@@ -368,6 +468,15 @@ class DpiVpnService : VpnService() {
 
     private fun cleanupLocked() {
         unwatchNetworks()
+        tuneRound.incrementAndGet()
+        tuner?.shutdownNow()
+        tuner = null
+        doh?.shutdown()
+        doh = null
+        dnsProxy?.stop()
+        dnsProxy = null
+        activeProfileValue.set(null)
+        decoyOff.set(false)
         fakeStateValue.set(FakeState.ACTIVE)
         updateProbe?.shutdownNow()
         updateProbe = null
@@ -556,6 +665,23 @@ class DpiVpnService : VpnService() {
         private val startedAt = AtomicLong(0L)
         private val fakeStateValue = AtomicReference(FakeState.ACTIVE)
         private val SELF_TEST_HOSTS = listOf("www.google.com", "www.cloudflare.com", "www.wikipedia.org")
+
+        private val activeProfileValue = AtomicReference<BypassProfile?>(null)
+        private val decoyOff = AtomicBoolean(false)
+        @Volatile
+        private var doh: DohClient? = null
+
+        /** What the running engine uses, or null when protection is off. */
+        val activeProfile: BypassProfile?
+            get() = activeProfileValue.get()
+
+        fun liveFakeState(): FakeState =
+            if (decoyOff.get()) FakeState.OFF_AUTO else FakeState.fromCode(Native.fakeState())
+
+        fun dohStatus(): String {
+            val c = doh ?: return "on"
+            return "${c.server ?: "no server reached"}, ${c.answered} answered, ${c.failed} failed"
+        }
 
         /** Decoy state of the running session (compatibility mode when switched off). */
         val fakeState: FakeState
