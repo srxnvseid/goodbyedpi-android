@@ -23,6 +23,10 @@ class Settings(private val prefs: SharedPreferences) {
     val fakeTtl: Int
         get() = readIntPref(KEY_FAKE_TTL, LaptopConfig.FAKE_TTL, 1..64)
 
+    /** Messages the developer publishes, see [io.github.srxnvseid.goodbyedpi.update.Announcements]. */
+    val announcements: Boolean
+        get() = prefs.getBoolean(KEY_ANNOUNCEMENTS, true)
+
     val autoUpdateCheck: Boolean
         get() = prefs.getBoolean(KEY_AUTO_UPDATE_CHECK, true)
 
@@ -91,6 +95,7 @@ class Settings(private val prefs: SharedPreferences) {
         const val KEY_DNS_SERVER = "dns_server"
         const val KEY_ENCRYPTED_DNS = "encrypted_dns"
         const val KEY_EXCLUDED_APPS = "excluded_apps"
+        const val KEY_ANNOUNCEMENTS = "announcements"
         const val KEY_AUTO_UPDATE_CHECK = "auto_update_check"
         const val KEY_INCLUDE_PRERELEASES = "include_prereleases"
     }

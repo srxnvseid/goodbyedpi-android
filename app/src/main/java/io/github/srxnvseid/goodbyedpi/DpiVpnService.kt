@@ -474,15 +474,13 @@ class DpiVpnService : VpnService() {
      * small releases feed, so it costs almost no data and no API quota.
      */
     private fun startUpdateProbe() {
-        if (!Settings(this).autoUpdateCheck || updateProbe != null) return
+        if (updateProbe != null) return
         val exec = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "gdpi-update-probe") }
         updateProbe = exec
         val app = applicationContext
         exec.scheduleWithFixedDelay({
             try {
-                if (Settings(app).autoUpdateCheck) {
-                    io.github.srxnvseid.goodbyedpi.update.UpdateChecker.probe(app, notify = true)
-                }
+                io.github.srxnvseid.goodbyedpi.update.UpdateChecker.periodic(app)
             } catch (_: Throwable) {
             }
         }, 30_000L, io.github.srxnvseid.goodbyedpi.update.UpdatePolicy.VPN_PROBE_INTERVAL_MS, TimeUnit.MILLISECONDS)

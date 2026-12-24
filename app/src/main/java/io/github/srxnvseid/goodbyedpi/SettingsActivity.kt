@@ -113,11 +113,14 @@ class SettingsActivity : AppCompatActivity() {
                 startActivity(Intent(ctx, UpdatesActivity::class.java))
                 true
             }
-            findPreference<SwitchPreferenceCompat>(Settings.KEY_AUTO_UPDATE_CHECK)
-                ?.setOnPreferenceChangeListener { _, newValue ->
-                    if (newValue == true) UpdateScheduler.schedule(ctx) else UpdateScheduler.cancel(ctx)
+            for (key in listOf(Settings.KEY_AUTO_UPDATE_CHECK, Settings.KEY_ANNOUNCEMENTS)) {
+                findPreference<SwitchPreferenceCompat>(key)?.setOnPreferenceChangeListener { _, _ ->
+                    // The new value is stored after this returns.
+                    val app = ctx.applicationContext
+                    view?.post { UpdateScheduler.sync(app) }
                     true
                 }
+            }
             findPreference<SwitchPreferenceCompat>(Settings.KEY_INCLUDE_PRERELEASES)
                 ?.setOnPreferenceChangeListener { _, _ ->
                     // Re-evaluate the "latest" release with the new channel on the next tick.

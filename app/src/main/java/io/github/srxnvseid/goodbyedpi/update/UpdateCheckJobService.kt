@@ -2,7 +2,6 @@ package io.github.srxnvseid.goodbyedpi.update
 
 import android.app.job.JobParameters
 import android.app.job.JobService
-import io.github.srxnvseid.goodbyedpi.Settings
 
 class UpdateCheckJobService : JobService() {
 
@@ -10,13 +9,13 @@ class UpdateCheckJobService : JobService() {
     private var worker: Thread? = null
 
     override fun onStartJob(params: JobParameters): Boolean {
-        if (!Settings(this).autoUpdateCheck) {
+        if (!UpdateScheduler.needed(this)) {
             UpdateScheduler.cancel(this)
             return false
         }
         val t = Thread({
             try {
-                UpdateChecker.probe(applicationContext, notify = true)
+                UpdateChecker.periodic(applicationContext)
             } catch (_: Exception) {
             } finally {
                 jobFinished(params, false)

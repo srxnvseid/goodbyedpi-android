@@ -28,6 +28,11 @@
     <string name="update_ready_format">Yeniləmə hazırdır: %1$s</string>
     <string name="update_notif_title">Yeniləmə hazırdır: GoodbyeDPI %1$s</string>
     <string name="update_notif_body_default">Yeni versiyanı yükləyib quraşdıra bilərsiniz.</string>
+    <string name="language_code">az</string>
+    <string name="news_channel_name">Xəbərlər</string>
+    <string name="pref_news">Tətbiqin müəllifindən mesajlar</string>
+    <string name="pref_news_summary">Vacib xəbərlər və bildirişlər. Haqqınızda heç nə göndərilmir</string>
+    <string name="news_open">Aç</string>
     <string name="update_channel_name">Tətbiq yeniləmələri</string>
     <string name="update_channel_desc">Yeni versiya çıxanda xəbər verir</string>
     <string name="updates_title">Yeniləmələr və versiyalar</string>

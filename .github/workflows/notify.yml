@@ -1,0 +1,72 @@
+name: Publish notification
+
+# Actions > Publish notification > Run workflow. Phones show the message the
+# next time they check: about 5-10 minutes with protection on, 15 and more
+# without it. A new message replaces the previous one.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "publish, or withdraw the current message"
+        type: choice
+        options: [publish, withdraw]
+        default: publish
+      title_az:
+        description: "Title (Azerbaijani, also used when a language is empty)"
+        type: string
+      text_az:
+        description: "Text (Azerbaijani)"
+        type: string
+      title_en:
+        description: "Title (English, optional)"
+        type: string
+      text_en:
+        description: "Text (English, optional)"
+        type: string
+      title_ru:
+        description: "Title (Russian, optional)"
+        type: string
+      text_ru:
+        description: "Text (Russian, optional)"
+        type: string
+      url:
+        description: "Link to open on tap (https://..., optional)"
+        type: string
+      days:
+        description: "Show it for this many days"
+        type: string
+        default: "3"
+
+permissions:
+  contents: write
+
+concurrency: publish-notification
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Write the message
+        env:
+          ACTION: ${{ inputs.action }}
+          TITLE_AZ: ${{ inputs.title_az }}
+          TEXT_AZ: ${{ inputs.text_az }}
+          TITLE_EN: ${{ inputs.title_en }}
+          TEXT_EN: ${{ inputs.text_en }}
+          TITLE_RU: ${{ inputs.title_ru }}
+          TEXT_RU: ${{ inputs.text_ru }}
+          URL: ${{ inputs.url }}
+          DAYS: ${{ inputs.days }}
+        run: python3 .github/scripts/announcement.py > "$RUNNER_TEMP/announcement.json"
+      - name: Publish it to the announcements branch
+        run: |
+          git fetch -q origin announcements && git switch -q -C announcements FETCH_HEAD || git switch -q --orphan announcements
+          cp "$RUNNER_TEMP/announcement.json" announcement.json
+          git config user.name "$GITHUB_ACTOR"
+          git config user.email "$GITHUB_ACTOR_ID+$GITHUB_ACTOR@users.noreply.github.com"
+          git add announcement.json
+          git commit -q --allow-empty -m "chore: update announcement"
+          git push -q origin HEAD:refs/heads/announcements
+          cat announcement.json | tee -a "$GITHUB_STEP_SUMMARY"

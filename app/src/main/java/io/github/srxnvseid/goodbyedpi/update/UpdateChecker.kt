@@ -83,19 +83,33 @@ object UpdateChecker {
         return if (full) check(app, notify) else null
     }
 
+    /** Everything that runs on a timer: new versions and developer messages. Blocking. */
+    fun periodic(context: Context) {
+        try {
+            if (Settings(context).autoUpdateCheck) probe(context, notify = true)
+        } finally {
+            Announcements.check(context)
+        }
+    }
+
     /** Fire-and-forget probe when the app opens, at most once a minute. */
     fun checkInBackgroundIfDue(context: Context, onDone: (() -> Unit)? = null) {
         val app = context.applicationContext
-        if (!Settings(app).autoUpdateCheck) return
+        if (!UpdateScheduler.needed(app)) return
         val prefs = UpdatePrefs(app)
         if (!UpdatePolicy.isCheckDue(System.currentTimeMillis(), prefs.lastProbeMs, UpdatePolicy.FOREGROUND_INTERVAL_MS)) {
             return
         }
         Thread({
             try {
-                probe(app, notify = false)
+                if (Settings(app).autoUpdateCheck) {
+                    probe(app, notify = false)
+                } else {
+                    prefs.lastProbeMs = System.currentTimeMillis()
+                }
             } catch (_: Exception) {
             }
+            Announcements.check(app)
             onDone?.invoke()
         }, "gdpi-update-check").start()
     }

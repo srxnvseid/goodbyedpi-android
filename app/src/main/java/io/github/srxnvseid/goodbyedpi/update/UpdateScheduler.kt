@@ -11,10 +11,13 @@ object UpdateScheduler {
 
     const val JOB_ID = 1001
 
-    /** Schedules (or cancels) the job to match the "check automatically" switch. */
+    /** Schedules (or cancels) the job to match the two switches it serves. */
     fun sync(context: Context) {
-        if (Settings(context).autoUpdateCheck) schedule(context) else cancel(context)
+        if (needed(context)) schedule(context) else cancel(context)
     }
+
+    fun needed(context: Context): Boolean =
+        Settings(context).let { it.autoUpdateCheck || it.announcements }
 
     fun schedule(context: Context) {
         val js = context.getSystemService(JobScheduler::class.java) ?: return

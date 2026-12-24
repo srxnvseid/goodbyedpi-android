@@ -24,6 +24,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.widget.ImageViewCompat
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.progressindicator.CircularProgressIndicator
+import io.github.srxnvseid.goodbyedpi.update.Announcements
 import io.github.srxnvseid.goodbyedpi.update.UpdateChecker
 import io.github.srxnvseid.goodbyedpi.update.UpdateNotifier
 import io.github.srxnvseid.goodbyedpi.update.UpdatePolicy
@@ -422,6 +423,7 @@ class MainActivity : AppCompatActivity() {
             updateBanner.visibility = View.GONE
         }
         showInAppNotice(prefs, latest, current)
+        showAnnouncement()
     }
 
     /** For phones where the "Update ready" notification cannot be shown. */
@@ -439,6 +441,18 @@ class MainActivity : AppCompatActivity() {
             .setPositiveButton(R.string.update_action_update) { _, _ -> openUpdates(autoDownload = true) }
             .setNegativeButton(R.string.update_later, null)
             .show()
+    }
+
+    /** For phones where the developer's message cannot be shown as a notification. */
+    private fun showAnnouncement() {
+        val a = Announcements.pendingInApp(this) ?: return
+        Announcements.markShown(this, a)
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(a.title)
+            .setMessage(a.text)
+            .setNegativeButton(R.string.close, null)
+        a.url?.let { url -> dialog.setPositiveButton(R.string.news_open) { _, _ -> openUrl(this, url) } }
+        dialog.show()
     }
 
     private fun dismissBanner() {

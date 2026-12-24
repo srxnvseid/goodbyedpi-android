@@ -19,6 +19,13 @@
             app:iconSpaceReserved="false" />
 
         <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="announcements"
+            android:summary="@string/pref_news_summary"
+            android:title="@string/pref_news"
+            app:iconSpaceReserved="false" />
+
+        <SwitchPreferenceCompat
             android:defaultValue="false"
             android:key="include_prereleases"
             android:summary="@string/pref_prereleases_summary"

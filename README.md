@@ -42,7 +42,9 @@ If Android's **Private DNS** is set to a custom hostname, Android bypasses the a
 
 ## Updates
 
-The app updates itself from [GitHub Releases](https://github.com/srxnvseid/goodbyedpi-android/releases): it notices a new release within minutes while protection is on (every 15 minutes otherwise), shows an **Update ready** banner and one notification per new version, verifies the download (SHA-256) and opens the Android installer. **Settings → Updates** lets you turn automatic checks off or include pre-releases; **Updates & Versions** lists every version so you can reinstall or switch back to an older one. Maintainers: see [docs/OTA_SETUP.md](docs/OTA_SETUP.md).
+The app updates itself from [GitHub Releases](https://github.com/srxnvseid/goodbyedpi-android/releases): it notices a new release within minutes while protection is on (every 15 minutes otherwise), shows an **Update ready** banner and one notification per new version, verifies the download (SHA-256) and opens the Android installer. **Settings → Updates** lets you turn automatic checks off or include pre-releases; **Updates & Versions** lists every version so you can reinstall or switch back to an older one. Maintainers: see [docs/OTA_SETUP.md](docs/OTA_SETUP.md) and [docs/NOTIFICATIONS.md](docs/NOTIFICATIONS.md).
+
+The app can also show **messages from the developer**. It reads one public file on GitHub and sends nothing about you; turn it off in **Settings → Updates**.
 
 ## Older phones and "no internet" with protection on
 
