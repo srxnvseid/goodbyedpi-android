@@ -19,7 +19,6 @@ import java.util.concurrent.SynchronousQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
-import javax.net.ssl.SSLSocket
 
 /** One address of a DNS-over-HTTPS service. */
 data class DohEndpoint(val ip: String, val host: String)
@@ -135,9 +134,9 @@ internal fun readHttpBody(inp: InputStream): ByteArray {
  * all are tried at once and the first to finish a TLS handshake is used. They
  * go through the engine, which hides the service's name like any other site's.
  */
-class DohClient(private val socksPort: Int) {
+open class DohClient(private val socksPort: Int) {
 
-    private class Conn(val socket: SSLSocket, val host: String) {
+    private class Conn(val socket: Socket, val host: String) {
         val input = BufferedInputStream(socket.inputStream)
         var idleSince = 0L
     }
@@ -162,13 +161,20 @@ class DohClient(private val socksPort: Int) {
         if (q.size < 12) return null
         // RFC 8484: id 0 on the wire, the caller's id is put back afterwards.
         val wire = q.copyOf().also { it[0] = 0; it[1] = 0 }
+        // A failed lookup would go to plain DNS, where blocked names get a wrong
+        // address, so it gets a second new connection first.
+        var newTries = 0
         try {
-            while (true) {
-                val reused = takeIdle()
+            while (newTries < 2) {
+                val reused = if (newTries == 0) takeIdle() else null
                 val conn = reused ?: connect() ?: break
                 try {
                     // A kept connection may be dead without a word; do not wait long for it.
-                    conn.socket.soTimeout = if (reused != null) REUSED_MS else CONNECT_MS
+                    conn.socket.soTimeout = when {
+                        reused != null -> REUSED_MS
+                        newTries == 0 -> FIRST_MS
+                        else -> CONNECT_MS
+                    }
                     val reply = exchange(conn, wire)
                     if (reply.size < 12) throw IOException("short reply")
                     conn.idleSince = System.nanoTime()
@@ -181,7 +187,7 @@ class DohClient(private val socksPort: Int) {
                     close(conn.socket)
                     if (reused == null) {
                         preferred = null
-                        break
+                        newTries++
                     } // else: a kept connection went stale, try the next one
                 }
             }
@@ -231,7 +237,9 @@ class DohClient(private val socksPort: Int) {
         return readHttpBody(c.input)
     }
 
-    private fun open(e: DohEndpoint, viaEngine: Boolean): Conn {
+    private fun open(e: DohEndpoint, viaEngine: Boolean) = Conn(openTls(e, viaEngine), e.host)
+
+    protected open fun openTls(e: DohEndpoint, viaEngine: Boolean): Socket {
         val ip = InetAddress.getByName(e.ip)
         val raw = if (viaEngine) {
             EngineSocket.connect(socksPort, ip, 443, CONNECT_MS)
@@ -246,7 +254,7 @@ class DohClient(private val socksPort: Int) {
                 }
             }
         }
-        return Conn(EngineSocket.tls(raw, e.host), e.host)
+        return EngineSocket.tls(raw, e.host)
     }
 
     private fun connect(): Conn? {
@@ -320,6 +328,7 @@ class DohClient(private val socksPort: Int) {
     companion object {
         private const val TAG = "DohClient"
         private const val CONNECT_MS = 3000
+        private const val FIRST_MS = 1000
         private const val REUSED_MS = 700
         private const val IDLE_S = 60L
         private const val RETRY_S = 30L

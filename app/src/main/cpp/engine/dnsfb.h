@@ -27,8 +27,9 @@ enum dnsfb_tier {
 
 #define DNSFB_MAX_TARGETS    8
 #define DNSFB_TIMEOUT_MS     700ULL
-/* An encrypted lookup may need a new TLS connection first. */
-#define DNSFB_TIMEOUT_ENC_MS 1500ULL
+/* An encrypted lookup may need a new TLS connection first, and a second try on
+ * another one. Plain DNS is where blocked names get a wrong address. */
+#define DNSFB_TIMEOUT_ENC_MS 2500ULL
 #define DNSFB_SUSPECT_AFTER  3
 /* Each tier is asked this long after the previous one. The network's resolvers
  * answer fastest but are where blocked names get a wrong address, so they must
