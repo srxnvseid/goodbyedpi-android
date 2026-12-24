@@ -11,6 +11,8 @@ import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
+import android.net.NetworkRequest
+import android.net.NetworkCapabilities
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
@@ -271,11 +273,27 @@ class DpiVpnService : VpnService() {
         }
     }
 
-    /** The app itself is outside the tunnel, so its default network is the real one. */
+    /**
+     * Watches the real networks. Not the default-network callback: Android counts
+     * our own tunnel as this app's default there and never reports a switch.
+     */
     private fun watchNetworks() {
         val cm = getSystemService(ConnectivityManager::class.java) ?: return
         val cb = object : ConnectivityManager.NetworkCallback() {
+            private val validated = HashMap<Network, Boolean>()
+
             override fun onAvailable(network: Network) = changed()
+
+            override fun onLost(network: Network) {
+                validated.remove(network)
+                changed()
+            }
+
+            /** Android may move to a new network only once it has checked it. */
+            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+                val ok = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                if (validated.put(network, ok) != ok) changed()
+            }
 
             override fun onLinkPropertiesChanged(network: Network, lp: LinkProperties) = changed()
 
@@ -287,7 +305,11 @@ class DpiVpnService : VpnService() {
             }
         }
         try {
-            cm.registerDefaultNetworkCallback(cb)
+            val real = NetworkRequest.Builder()
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+                .build()
+            cm.registerNetworkCallback(real, cb)
             netCallback = cb
         } catch (e: Exception) {
             Log.w(TAG, "cannot watch networks", e)

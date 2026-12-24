@@ -44,6 +44,14 @@ class ProtectionTest {
     }
 
     @Test
+    fun auto_returns_to_a_faster_mode_after_a_day() {
+        val scores = mapOf("fast" to total, "alternative" to total)
+        val today = AutoResult("alternative", total, now - 1000)
+        assertEquals(today, search(today, scores))
+        assertEquals("fast", search(AutoResult("alternative", total, now - 25L * 3600 * 1000), scores)?.mode)
+    }
+
+    @Test
     fun auto_decides_nothing_offline_or_when_stopped() {
         assertNull(search(null, AutoMode.CANDIDATES.associateWith { 0 }))
         assertNull(search(null, mapOf("fast" to 3, "alternative" to null)))

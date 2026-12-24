@@ -36,15 +36,17 @@ object AutoMode {
         "www.tiktok.com", "www.google.com", "www.wikipedia.org"
     )
 
-    private const val SEARCH_AGAIN_MS = 7L * 24 * 3600 * 1000
+    private const val SEARCH_AGAIN_MS = 24L * 3600 * 1000
 
     fun profile(mode: String): BypassProfile = BypassProfile.resolve(mode, 0, false, 0)
 
     /**
      * Pick a mode. [score] opens the test sites with one mode and returns how
      * many worked, or null to stop (the network changed). What worked last time
-     * is checked first and kept while it is as good as it was. Returns null when
-     * stopped or when nothing opened at all (no internet).
+     * is checked first and kept for a day while it is as good as it was; then the
+     * earlier modes get another chance, so one bad minute does not leave a network
+     * on a slower mode. Returns null when stopped or when nothing opened at all
+     * (no internet).
      */
     fun search(
         remembered: AutoResult?,
@@ -53,20 +55,19 @@ object AutoMode {
         score: (String) -> Int?
     ): AutoResult? {
         val first = remembered?.mode ?: CANDIDATES.first()
-        var best = AutoResult(first, score(first) ?: return null, nowMs)
-        if (best.score >= total) return best
-        if (remembered != null && best.score > 0 && best.score >= remembered.score &&
-            nowMs - remembered.atMs < SEARCH_AGAIN_MS
+        val firstScore = score(first) ?: return null
+        if (remembered != null && firstScore > 0 && firstScore >= remembered.score &&
+            nowMs - remembered.atMs in 0 until SEARCH_AGAIN_MS
         ) {
             return remembered
         }
+        var best: AutoResult? = null
         for (mode in CANDIDATES) {
-            if (mode == first) continue
-            val s = score(mode) ?: return null
-            if (s > best.score) best = AutoResult(mode, s, nowMs)
+            val s = if (mode == first) firstScore else score(mode) ?: return null
+            if (s > (best?.score ?: 0)) best = AutoResult(mode, s, nowMs)
             if (s >= total) break
         }
-        return if (best.score > 0) best else null
+        return best
     }
 
     private fun prefs(context: Context) =
