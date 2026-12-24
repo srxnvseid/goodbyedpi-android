@@ -246,7 +246,7 @@ class UpdatesActivity : AppCompatActivity() {
             val notes = ReleaseSelector.plainNotes(update.body)
             calloutNotes.text = notes.ifEmpty { getString(R.string.update_notif_body_default) }
             val apk = ReleaseSelector.selectApkAsset(update.assets, UpdateChecker.supportedAbis())
-            calloutSize.text = apk?.let { getString(R.string.download_size_format, formatMegabytes(it.size)) } ?: ""
+            calloutSize.text = apk?.takeIf { it.size > 0 }?.let { getString(R.string.download_size_format, formatMegabytes(it.size)) } ?: ""
             calloutSize.visibility = if (apk != null) View.VISIBLE else View.GONE
         } else {
             updateCallout.visibility = View.GONE
@@ -320,7 +320,11 @@ class UpdatesActivity : AppCompatActivity() {
 
         val apk = ReleaseSelector.selectApkAsset(release.assets, UpdateChecker.supportedAbis())
         val date = formatDate(release.publishedAt)
-        val size = apk?.let { formatMegabytes(it.size) } ?: getString(R.string.no_apk_for_device)
+        val size = when {
+            apk == null -> getString(R.string.no_apk_for_device)
+            apk.size > 0 -> formatMegabytes(apk.size)
+            else -> ""
+        }
         item.findViewById<TextView>(R.id.releaseMeta).text =
             if (date.isEmpty()) size else "$date · $size"
 

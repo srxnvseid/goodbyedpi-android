@@ -5,6 +5,7 @@ import android.animation.ArgbEvaluator
 import android.animation.ValueAnimator
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.net.ConnectivityManager
@@ -21,8 +22,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.widget.ImageViewCompat
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.progressindicator.CircularProgressIndicator
 import io.github.srxnvseid.goodbyedpi.update.UpdateChecker
+import io.github.srxnvseid.goodbyedpi.update.UpdateNotifier
 import io.github.srxnvseid.goodbyedpi.update.UpdatePolicy
 import io.github.srxnvseid.goodbyedpi.update.UpdatePrefs
 import io.github.srxnvseid.goodbyedpi.update.UpdateScheduler
@@ -115,6 +118,13 @@ class MainActivity : AppCompatActivity() {
         proceedWithVpnStart()
     }
 
+    /** The background probe found a release while this screen is open. */
+    private val updateListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == UpdatePrefs.KEY_LATEST_TAG) {
+            runOnUiThread { if (!isFinishing && !isDestroyed) renderUpdateState() }
+        }
+    }
+
     private val stateListener: (VpnState) -> Unit = { state ->
         runOnUiThread { onServiceState(state) }
     }
@@ -181,6 +191,7 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         DpiVpnService.addStateChangeListener(stateListener)
+        UpdatePrefs(this).registerListener(updateListener)
         onServiceState(DpiVpnService.currentState)
         val ref = WeakReference(this)
         UpdateChecker.checkInBackgroundIfDue(this) {
@@ -199,6 +210,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStop() {
         DpiVpnService.removeStateChangeListener(stateListener)
+        UpdatePrefs(this).unregisterListener(updateListener)
         handler.removeCallbacks(ticker)
         super.onStop()
     }
@@ -409,6 +421,24 @@ class MainActivity : AppCompatActivity() {
         } else {
             updateBanner.visibility = View.GONE
         }
+        showInAppNotice(prefs, latest, current)
+    }
+
+    /** For phones where the "Update ready" notification cannot be shown. */
+    private fun showInAppNotice(prefs: UpdatePrefs, latest: String?, current: String) {
+        val now = System.currentTimeMillis()
+        if (latest == null || !UpdatePolicy.shouldShowInApp(
+                latest, current, UpdateNotifier.canNotify(this),
+                prefs.inAppNoticeTag, prefs.inAppNoticeMs, now
+            )
+        ) return
+        prefs.saveInAppNotice(latest, now)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.update_ready_format, latest))
+            .setMessage(prefs.latestSummary ?: getString(R.string.update_notif_body_default))
+            .setPositiveButton(R.string.update_action_update) { _, _ -> openUpdates(autoDownload = true) }
+            .setNegativeButton(R.string.update_later, null)
+            .show()
     }
 
     private fun dismissBanner() {

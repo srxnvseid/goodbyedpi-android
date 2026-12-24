@@ -43,6 +43,22 @@ class UpdatePrefs(private val prefs: SharedPreferences) {
         get() = prefs.getLong(KEY_LAST_PROBE_MS, 0L)
         set(value) = prefs.edit().putLong(KEY_LAST_PROBE_MS, value).apply()
 
+    /** Last in-app update notice: which version, and when it was shown. */
+    val inAppNoticeTag: String?
+        get() = prefs.getString(KEY_IN_APP_TAG, null)
+    val inAppNoticeMs: Long
+        get() = prefs.getLong(KEY_IN_APP_MS, 0L)
+
+    fun saveInAppNotice(tag: String, nowMs: Long) {
+        prefs.edit().putString(KEY_IN_APP_TAG, tag).putLong(KEY_IN_APP_MS, nowMs).apply()
+    }
+
+    fun registerListener(l: SharedPreferences.OnSharedPreferenceChangeListener) =
+        prefs.registerOnSharedPreferenceChangeListener(l)
+
+    fun unregisterListener(l: SharedPreferences.OnSharedPreferenceChangeListener) =
+        prefs.unregisterOnSharedPreferenceChangeListener(l)
+
     val feedEtag: String?
         get() = prefs.getString(KEY_FEED_ETAG, null)
 
@@ -74,6 +90,8 @@ class UpdatePrefs(private val prefs: SharedPreferences) {
         const val KEY_DISMISSED_TAG = "dismissed_banner_tag"
         const val KEY_LATEST_SUMMARY = "latest_summary"
         const val KEY_LAST_PROBE_MS = "last_probe_ms"
+        const val KEY_IN_APP_TAG = "in_app_notice_tag"
+        const val KEY_IN_APP_MS = "in_app_notice_ms"
         const val KEY_FEED_ETAG = "feed_etag"
         const val KEY_FEED_TAGS = "feed_tags"
     }

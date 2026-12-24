@@ -76,7 +76,7 @@ object UpdateChecker {
             appVersionName(app),
             prefs.latestAvailableTag,
             prefs.lastNotifiedTag,
-            notify,
+            notify && UpdateNotifier.canNotify(app),
             now,
             prefs.lastCheckMs
         )

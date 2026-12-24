@@ -32,8 +32,8 @@ object UpdateNotifier {
         }
     }
 
-    /** Posts "Update ready". Returns false when notifications are not allowed. */
-    fun notifyUpdate(context: Context, release: ReleaseInfo): Boolean {
+    /** False when the permission, the app's notifications or this channel is off. */
+    fun canNotify(context: Context): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
             != PackageManager.PERMISSION_GRANTED
@@ -43,6 +43,16 @@ object UpdateNotifier {
         val nmc = NotificationManagerCompat.from(context)
         if (!nmc.areNotificationsEnabled()) return false
         ensureChannel(context)
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+            nmc.getNotificationChannel(CHANNEL_ID)?.importance != NotificationManager.IMPORTANCE_NONE
+    }
+
+    /**
+     * Posts "Update ready". Returns false when the phone would not show it; the
+     * home screen then shows the update itself (see MainActivity).
+     */
+    fun notifyUpdate(context: Context, release: ReleaseInfo): Boolean {
+        if (!canNotify(context)) return false
 
         val version = release.tag
         val openIntent = Intent(context, UpdatesActivity::class.java)
@@ -60,7 +70,7 @@ object UpdateNotifier {
             ?: context.getString(R.string.update_notif_body_default)
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_shield)
+            .setSmallIcon(R.drawable.ic_mark)
             .setContentTitle(context.getString(R.string.update_notif_title, version))
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
@@ -70,7 +80,7 @@ object UpdateNotifier {
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .build()
         return try {
-            nmc.notify(NOTIF_ID, notification)
+            NotificationManagerCompat.from(context).notify(NOTIF_ID, notification)
             true
         } catch (_: SecurityException) {
             false

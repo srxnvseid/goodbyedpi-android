@@ -176,6 +176,20 @@ object UpdatePolicy {
     fun hasUpdate(latestTag: String?, currentVersionName: String): Boolean =
         !latestTag.isNullOrEmpty() && compareVersions(latestTag, currentVersionName) > 0
 
+    /** How often the in-app notice repeats for the same version. */
+    const val IN_APP_REPEAT_MS = 24L * 60 * 60 * 1000
+
+    /** The in-app notice replaces a system notification the phone would not show. */
+    fun shouldShowInApp(
+        latestTag: String?,
+        currentVersion: String,
+        canNotify: Boolean,
+        shownTag: String?,
+        shownMs: Long,
+        nowMs: Long
+    ): Boolean = !canNotify && hasUpdate(latestTag, currentVersion) &&
+        (latestTag != shownTag || isCheckDue(nowMs, shownMs, IN_APP_REPEAT_MS))
+
     /**
      * After a cheap feed probe: run the full API check when the feed shows a
      * version newer than installed that we have not recorded (or, for

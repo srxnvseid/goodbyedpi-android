@@ -33,6 +33,35 @@ object ReleaseFeed {
             .maxByOrNull { it.second }
             ?.first
 
+    /**
+     * [cached] plus the feed's newer tags, built without the REST API. GitHub
+     * limits the API per IP address, which a whole mobile operator can share, so
+     * an update must stay installable without it. File names are the ones
+     * .github/workflows/release.yml publishes (since v0.2.0).
+     */
+    fun withFeedTags(cached: List<ReleaseInfo>, tags: List<String>): List<ReleaseInfo> {
+        val known = cached.map { it.tag }.toSet()
+        val built = tags
+            .filter { it !in known && SemVer.parse(it) != null && compareVersions(it, "0.2.0") >= 0 }
+            .map { tag ->
+                val files = listOf("universal", "arm64-v8a", "armeabi-v7a", "x86_64")
+                    .map { "GoodbyeDPI-$tag-$it.apk" } + ReleaseSelector.CHECKSUM_FILE
+                ReleaseInfo(
+                    tag = tag,
+                    name = tag,
+                    body = "",
+                    publishedAt = "",
+                    prerelease = SemVer.parse(tag)?.isPreRelease == true,
+                    draft = false,
+                    htmlUrl = "${GitHubReleasesClient.RELEASES_PAGE}/tag/$tag",
+                    assets = files.map {
+                        ReleaseAsset(it, "${GitHubReleasesClient.RELEASES_PAGE}/download/$tag/$it", 0L)
+                    }
+                )
+            }
+        return built + cached
+    }
+
     /** Returns the feed's tags, or null when the feed could not be read. */
     fun fetchTags(prefs: UpdatePrefs, userAgent: String): List<String>? {
         return try {

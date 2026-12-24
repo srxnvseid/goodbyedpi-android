@@ -163,4 +163,31 @@ class ReleaseSelectionTest {
         assertFalse(UpdatePolicy.needsFullCheck("v0.2.1", "0.2.1", null, null, true, now, recent))
         assertTrue(UpdatePolicy.needsFullCheck("v0.2.1", "0.2.1", null, null, true, now, now - UpdatePolicy.FULL_CHECK_INTERVAL_MS))
     }
+
+    @Test
+    fun in_app_notice_only_when_system_notification_cannot_show() {
+        val day = UpdatePolicy.IN_APP_REPEAT_MS
+        val now = 10 * day
+        assertFalse(UpdatePolicy.shouldShowInApp("v0.4.0", "0.3.1", true, null, 0L, now))
+        assertTrue(UpdatePolicy.shouldShowInApp("v0.4.0", "0.3.1", false, null, 0L, now))
+        assertFalse(UpdatePolicy.shouldShowInApp("v0.4.0", "0.3.1", false, "v0.4.0", now - day + 1, now))
+        assertTrue(UpdatePolicy.shouldShowInApp("v0.4.0", "0.3.1", false, "v0.4.0", now - day, now))
+        assertTrue(UpdatePolicy.shouldShowInApp("v0.4.0", "0.3.1", false, "v0.3.9", now - 1, now))
+        assertFalse(UpdatePolicy.shouldShowInApp("v0.3.1", "0.3.1", false, null, 0L, now))
+        assertFalse(UpdatePolicy.shouldShowInApp(null, "0.3.1", false, null, 0L, now))
+    }
+
+    @Test
+    fun update_is_found_without_the_rest_api() {
+        val list = ReleaseFeed.withFeedTags(emptyList(), listOf("v0.4.0", "v0.3.0", "v0.1.0", "nightly"))
+        assertEquals(listOf("v0.4.0", "v0.3.0"), list.map { it.tag })
+        val latest = ReleaseSelector.latestUpdate(list, "0.3.0", false, listOf("arm64-v8a"))!!
+        assertEquals(
+            "https://github.com/srxnvseid/goodbyedpi-android/releases/download/v0.4.0/GoodbyeDPI-v0.4.0-arm64-v8a.apk",
+            ReleaseSelector.selectApkAsset(latest.assets, listOf("arm64-v8a"))!!.downloadUrl
+        )
+        assertEquals("SHA256SUMS.txt", ReleaseSelector.findChecksumAsset(latest.assets)!!.name)
+        // Cached details win over a built entry.
+        assertEquals(1, ReleaseFeed.withFeedTags(listOf(latest), listOf("v0.4.0")).size)
+    }
 }

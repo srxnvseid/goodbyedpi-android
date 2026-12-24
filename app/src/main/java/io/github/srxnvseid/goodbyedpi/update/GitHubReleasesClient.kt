@@ -28,7 +28,15 @@ class GitHubReleasesClient(
         }
     }
 
+    /** The API's list or, when it refuses or is unreachable, one built from the feed. */
     fun fetch(): Result {
+        val result = fetchFromApi()
+        if (result !is Result.Error) return result
+        val tags = ReleaseFeed.fetchTags(prefs, userAgent) ?: return result
+        return Result.Success(ReleaseFeed.withFeedTags(result.cached, tags), fromCache = true)
+    }
+
+    private fun fetchFromApi(): Result {
         return try {
             Http.withFallback { throughEngine -> fetchOnce(throughEngine) }
         } catch (_: IOException) {
