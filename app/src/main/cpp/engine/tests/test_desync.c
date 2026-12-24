@@ -163,7 +163,7 @@ static void desync_exec_fake_succeeds_no_duplicate(void) {
     assert(sent == 517);
     assert(io.fake_calls == 1);
     assert(io.lowttl_calls == 0);
-    assert(io.send_calls == 0);
+    assert(io.send_calls == 1); /* the last byte goes out normally */
     assert(io.captured_len == 517);
     assert(memcmp(io.captured, payload, sizeof(payload)) == 0);
 }

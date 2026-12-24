@@ -22,11 +22,11 @@ for n in "${ns[@]}"; do
 done
 for i in 0 1 2 3; do
     j=$((i + 1))
-    ip -n "gd$i" link add r type veth peer name l netns "gd$j"
-    ip -n "gd$i" addr add "10.77.$i.1/24" dev r
-    ip -n "gd$j" addr add "10.77.$i.2/24" dev l
-    ip -n "gd$i" link set r up
-    ip -n "gd$j" link set l up
+    ip -n "gd$i" link add name right type veth peer name left netns "gd$j"
+    ip -n "gd$i" addr add "10.77.$i.1/24" dev right
+    ip -n "gd$j" addr add "10.77.$i.2/24" dev left
+    ip -n "gd$i" link set right up
+    ip -n "gd$j" link set left up
 done
 for i in 0 1 2 3; do ip -n "gd$i" route add default via "10.77.$i.2"; done
 for i in 1 2 3 4; do
@@ -34,9 +34,9 @@ for i in 1 2 3 4; do
         [ "$k" -lt $((i - 1)) ] && ip -n "gd$i" route add "10.77.$k.0/24" via "10.77.$((i - 1)).1"
     done
 done
-ip -n gd4 addr add 10.77.3.3/24 dev l
-ip netns exec gd0 tc qdisc add dev r root netem delay 40ms
-ip netns exec gd1 tc qdisc add dev l root netem delay 40ms
+ip -n gd4 addr add 10.77.3.3/24 dev left
+ip netns exec gd0 tc qdisc add dev right root netem delay 40ms
+ip netns exec gd1 tc qdisc add dev left root netem delay 40ms
 ip netns exec gd4 "$bin" server 10.77.3.2 &
 ip netns exec gd4 "$bin" server 10.77.3.3 strict &
 ip netns exec gd1 "$bin" server 10.77.0.2 &
