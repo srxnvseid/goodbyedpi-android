@@ -21,9 +21,13 @@ data class AutoResult(val mode: String, val score: Int, val atMs: Long = 0L) {
 }
 
 object AutoMode {
-    /** Tried in this order; an earlier one wins a tie. */
+    /**
+     * Tried in this order; an earlier one wins a tie. Fast comes first because
+     * the others make every new connection wait for a resend, more than one
+     * extra round trip, which people notice in apps whose servers are far away.
+     */
     val CANDIDATES = listOf(
-        BypassProfile.STANDARD, BypassProfile.ALTERNATIVE, BypassProfile.CLASSIC, BypassProfile.FAST
+        BypassProfile.FAST, BypassProfile.ALTERNATIVE, BypassProfile.STANDARD, BypassProfile.CLASSIC
     )
 
     /** Sites that networks often block, plus a few that everyone can open. */

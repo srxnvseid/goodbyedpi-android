@@ -16,17 +16,17 @@ class ProtectionTest {
         AutoMode.search(known, total, now) { tried += it; scores[it] }
 
     @Test
-    fun auto_keeps_standard_when_everything_opens() {
+    fun auto_keeps_the_mode_without_a_wait_when_everything_opens() {
         val tried = mutableListOf<String>()
-        val r = search(null, mapOf("standard" to total), tried)
-        assertEquals("standard", r?.mode)
-        assertEquals(listOf("standard"), tried)
+        val r = search(null, mapOf("fast" to total), tried)
+        assertEquals("fast", r?.mode)
+        assertEquals(listOf("fast"), tried)
     }
 
     @Test
     fun auto_picks_the_best_and_prefers_the_earlier_on_a_tie() {
-        assertEquals("classic", search(null, mapOf("standard" to 2, "alternative" to 5, "classic" to 6, "fast" to 6))?.mode)
-        assertEquals("standard", search(null, mapOf("standard" to 5, "alternative" to 5, "classic" to 1, "fast" to 5))?.mode)
+        assertEquals("standard", search(null, mapOf("standard" to 6, "alternative" to 5, "classic" to 6, "fast" to 2))?.mode)
+        assertEquals("fast", search(null, mapOf("standard" to 5, "alternative" to 5, "classic" to 1, "fast" to 5))?.mode)
     }
 
     @Test
@@ -46,7 +46,7 @@ class ProtectionTest {
     @Test
     fun auto_decides_nothing_offline_or_when_stopped() {
         assertNull(search(null, AutoMode.CANDIDATES.associateWith { 0 }))
-        assertNull(search(null, mapOf("standard" to 3, "alternative" to null)))
+        assertNull(search(null, mapOf("fast" to 3, "alternative" to null)))
     }
 
     @Test

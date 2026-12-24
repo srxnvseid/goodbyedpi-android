@@ -159,13 +159,15 @@ int main(int argc, char **argv) {
     int bad = 0;
 
     /* 0 = what apps get; 0x80 | methods = one combination. */
+    /* A part that dies on the way costs a round trip to notice, a quarter of one
+     * that the kernel waits for reordering, and a round trip to resend: 2.25. */
     static const struct { const char *name; const char *what; int method; int server; double rtts; } rows[] = {
         {"plain", "far server", 0x80, 0, 1.3},
-        {"standard", "far server", 0x9f, 0, 1.9},
-        {"alternative", "far server", 0x9e, 0, 1.9},
-        {"classic", "far server", 0x83, 0, 1.9},
+        {"standard", "far server", 0x9f, 0, 2.25},
+        {"alternative", "far server", 0x9e, 0, 2.25},
+        {"classic", "far server", 0x83, 0, 2.25},
         {"fast", "far server", 0x9c, 0, 1.3},
-        {"standard", "far, as apps", 0, 0, 1.9},
+        {"standard", "far, as apps", 0, 0, 2.25},
         {"standard", "refuses split", 0, 1, 5.0},
         {"standard", "decoy reaches it", 0, 2, 5.0},
     };
