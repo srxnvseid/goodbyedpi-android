@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="handle_desc">Профиль разработчика на GitHub</string>
     <string name="button_on">ВКЛ</string>
     <string name="button_off">ВЫКЛ</string>
-    <string name="button_starting">ЗАПУСК</string>
     <string name="power_desc">Включить защиту</string>
     <string name="power_desc_on">Выключить защиту</string>
     <string name="status_on">Защита включена</string>
@@ -118,7 +116,6 @@
     <string name="chip_current">Текущая</string>
     <string name="chip_latest">Последняя</string>
     <string name="chip_newer">Новее</string>
-    <string name="chip_older">Старая</string>
     <string name="chip_prerelease">Бета</string>
     <string name="no_apk_for_device">Нет APK для этого устройства</string>
     <string name="show_more">Подробнее</string>

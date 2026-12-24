@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="handle_desc">Tərtibatçının GitHub profili</string>
     <string name="button_on">AÇIQ</string>
     <string name="button_off">BAĞLI</string>
-    <string name="button_starting">QOŞULUR</string>
     <string name="power_desc">Qorumanı aç</string>
     <string name="power_desc_on">Qorumanı bağla</string>
     <string name="status_on">Qoruma açıqdır</string>
@@ -118,7 +116,6 @@
     <string name="chip_current">Hazırkı</string>
     <string name="chip_latest">Ən son</string>
     <string name="chip_newer">Daha yeni</string>
-    <string name="chip_older">Köhnə</string>
     <string name="chip_prerelease">Beta</string>
     <string name="no_apk_for_device">Bu cihaz üçün APK yoxdur</string>
     <string name="show_more">Daha çox</string>

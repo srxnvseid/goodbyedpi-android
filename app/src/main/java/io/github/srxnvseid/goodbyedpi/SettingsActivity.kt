@@ -71,11 +71,11 @@ class SettingsActivity : AppCompatActivity() {
                 pref.summary = bypassSummary(pref.value)
                 pref.setOnPreferenceChangeListener { p, newValue ->
                     p.summary = bypassSummary(newValue as String)
-                    updateAdvancedEnabled(newValue)
+                    showExpertOptions(newValue)
                     view?.post { findPreference<Preference>("engine_info")?.summary = engineSummary() }
                     true
                 }
-                updateAdvancedEnabled(pref.value)
+                showExpertOptions(pref.value)
             }
 
             findPreference<Preference>("diagnostics")?.setOnPreferenceClickListener {
@@ -158,7 +158,6 @@ class SettingsActivity : AppCompatActivity() {
             savedInstanceState: Bundle?
         ): RecyclerView {
             val rv = super.onCreateRecyclerView(inflater, parent, savedInstanceState)
-            rv.addItemDecoration(PreferenceCardDecoration(requireContext()))
             rv.clipToPadding = false
             return rv
         }
@@ -217,13 +216,13 @@ class SettingsActivity : AppCompatActivity() {
             }
         )
 
-        private fun updateAdvancedEnabled(mode: String?) {
+        private fun showExpertOptions(mode: String?) {
             val custom = mode == BypassProfile.CUSTOM
             for (key in listOf(
                 Settings.KEY_SPLIT_POS, Settings.KEY_FAKE_ON, Settings.KEY_FAKE_TTL,
                 Settings.KEY_DISORDER, Settings.KEY_TLSREC, Settings.KEY_HOST_SPLIT
             )) {
-                findPreference<Preference>(key)?.isEnabled = custom
+                findPreference<Preference>(key)?.isVisible = custom
             }
         }
 

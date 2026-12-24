@@ -3,37 +3,6 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <PreferenceCategory
-        android:title="@string/pref_updates"
-        app:iconSpaceReserved="false">
-
-        <Preference
-            android:icon="@drawable/ic_update"
-            android:key="updates_open"
-            android:title="@string/pref_updates_open" />
-
-        <SwitchPreferenceCompat
-            android:defaultValue="true"
-            android:key="auto_update_check"
-            android:summary="@string/pref_auto_update_summary"
-            android:title="@string/pref_auto_update"
-            app:iconSpaceReserved="false" />
-
-        <SwitchPreferenceCompat
-            android:defaultValue="true"
-            android:key="announcements"
-            android:summary="@string/pref_news_summary"
-            android:title="@string/pref_news"
-            app:iconSpaceReserved="false" />
-
-        <SwitchPreferenceCompat
-            android:defaultValue="false"
-            android:key="include_prereleases"
-            android:summary="@string/pref_prereleases_summary"
-            android:title="@string/pref_prereleases"
-            app:iconSpaceReserved="false" />
-    </PreferenceCategory>
-
-    <PreferenceCategory
         android:title="@string/pref_connection"
         app:iconSpaceReserved="false">
 
@@ -44,14 +13,16 @@
             android:entryValues="@array/bypass_mode_values"
             android:key="bypass_mode"
             android:title="@string/pref_bypass_mode"
-            app:iconSpaceReserved="false" />
+            app:iconSpaceReserved="false"
+            app:singleLineTitle="false" />
 
         <SwitchPreferenceCompat
             android:defaultValue="true"
             android:key="encrypted_dns"
             android:summary="@string/pref_encrypted_dns_summary"
             android:title="@string/pref_encrypted_dns"
-            app:iconSpaceReserved="false" />
+            app:iconSpaceReserved="false"
+            app:singleLineTitle="false" />
 
         <ListPreference
             android:defaultValue="yandex"
@@ -60,38 +31,79 @@
             android:entryValues="@array/dns_values"
             android:key="dns_server"
             android:title="@string/pref_dns"
-            app:iconSpaceReserved="false" />
+            app:iconSpaceReserved="false"
+            app:singleLineTitle="false" />
 
         <MultiSelectListPreference
             android:dialogTitle="@string/pref_excluded_apps"
             android:key="excluded_apps"
             android:title="@string/pref_excluded_apps"
-            app:iconSpaceReserved="false" />
+            app:iconSpaceReserved="false"
+            app:singleLineTitle="false" />
 
         <SwitchPreferenceCompat
             android:defaultValue="false"
             android:key="autostart"
             android:title="@string/pref_autostart"
-            app:iconSpaceReserved="false" />
+            app:iconSpaceReserved="false"
+            app:singleLineTitle="false" />
 
         <SwitchPreferenceCompat
             android:defaultValue="true"
             android:key="ipv6"
             android:summary="@string/pref_ipv6_summary"
             android:title="@string/pref_ipv6"
-            app:iconSpaceReserved="false" />
+            app:iconSpaceReserved="false"
+            app:singleLineTitle="false" />
 
         <Preference
             android:key="qs_tile"
             android:summary="@string/pref_qs_tile_summary"
             android:title="@string/pref_qs_tile"
-            app:iconSpaceReserved="false" />
+            app:iconSpaceReserved="false"
+            app:singleLineTitle="false" />
 
         <Preference
             android:key="always_on_vpn"
             android:summary="@string/pref_always_on_summary"
             android:title="@string/pref_always_on_title"
-            app:iconSpaceReserved="false" />
+            app:iconSpaceReserved="false"
+            app:singleLineTitle="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:title="@string/pref_updates"
+        app:iconSpaceReserved="false">
+
+        <Preference
+            android:key="updates_open"
+            android:title="@string/pref_updates_open"
+            app:iconSpaceReserved="false"
+            app:singleLineTitle="false" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="auto_update_check"
+            android:summary="@string/pref_auto_update_summary"
+            android:title="@string/pref_auto_update"
+            app:iconSpaceReserved="false"
+            app:singleLineTitle="false" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="announcements"
+            android:summary="@string/pref_news_summary"
+            android:title="@string/pref_news"
+            app:iconSpaceReserved="false"
+            app:singleLineTitle="false" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="include_prereleases"
+            android:summary="@string/pref_prereleases_summary"
+            android:title="@string/pref_prereleases"
+            app:iconSpaceReserved="false"
+            app:singleLineTitle="false" />
     </PreferenceCategory>
 
     <PreferenceCategory
@@ -102,54 +114,62 @@
             android:key="diagnostics"
             android:summary="@string/pref_diagnostics_summary"
             android:title="@string/pref_diagnostics"
-            app:iconSpaceReserved="false" />
+            app:iconSpaceReserved="false"
+            app:singleLineTitle="false" />
 
         <Preference
             android:key="engine_info"
             android:selectable="false"
             android:title="@string/pref_engine_info"
-            app:iconSpaceReserved="false" />
+            app:iconSpaceReserved="false"
+            app:singleLineTitle="false" />
 
         <SwitchPreferenceCompat
             android:defaultValue="true"
             android:key="host_split"
             android:summary="@string/pref_host_split_summary"
             android:title="@string/pref_host_split"
-            app:iconSpaceReserved="false" />
+            app:iconSpaceReserved="false"
+            app:singleLineTitle="false" />
 
         <SwitchPreferenceCompat
             android:defaultValue="true"
             android:key="tlsrec"
             android:summary="@string/pref_tlsrec_summary"
             android:title="@string/pref_tlsrec"
-            app:iconSpaceReserved="false" />
+            app:iconSpaceReserved="false"
+            app:singleLineTitle="false" />
 
         <SwitchPreferenceCompat
             android:defaultValue="true"
             android:key="disorder"
             android:summary="@string/pref_disorder_summary"
             android:title="@string/pref_disorder"
-            app:iconSpaceReserved="false" />
+            app:iconSpaceReserved="false"
+            app:singleLineTitle="false" />
 
         <EditTextPreference
             android:defaultValue="2"
             android:key="split_pos"
             android:title="@string/pref_split_pos"
             app:iconSpaceReserved="false"
-            app:useSimpleSummaryProvider="true" />
+            app:useSimpleSummaryProvider="true"
+            app:singleLineTitle="false" />
 
         <SwitchPreferenceCompat
             android:defaultValue="true"
             android:key="fake_on"
             android:title="@string/pref_fake_on"
-            app:iconSpaceReserved="false" />
+            app:iconSpaceReserved="false"
+            app:singleLineTitle="false" />
 
         <EditTextPreference
             android:defaultValue="8"
             android:key="fake_ttl"
             android:title="@string/pref_fake_ttl"
             app:iconSpaceReserved="false"
-            app:useSimpleSummaryProvider="true" />
+            app:useSimpleSummaryProvider="true"
+            app:singleLineTitle="false" />
     </PreferenceCategory>
 
     <PreferenceCategory
@@ -157,38 +177,44 @@
         app:iconSpaceReserved="false">
 
         <Preference
-            android:icon="@drawable/ic_person"
             android:key="about_developer"
             android:summary="@string/handle"
-            android:title="@string/pref_developer" />
+            android:title="@string/pref_developer"
+            app:iconSpaceReserved="false"
+            app:singleLineTitle="false" />
 
         <Preference
-            android:icon="@drawable/ic_github"
             android:key="about_github"
             android:summary="@string/link_github_label"
-            android:title="@string/pref_github" />
+            android:title="@string/pref_github"
+            app:iconSpaceReserved="false"
+            app:singleLineTitle="false" />
 
         <Preference
-            android:icon="@drawable/ic_linkedin"
             android:key="about_linkedin"
             android:summary="@string/link_linkedin_label"
-            android:title="@string/pref_linkedin" />
+            android:title="@string/pref_linkedin"
+            app:iconSpaceReserved="false"
+            app:singleLineTitle="false" />
 
         <Preference
-            android:icon="@drawable/ic_github"
             android:key="about_source"
             android:summary="@string/link_repo_label"
-            android:title="@string/pref_source" />
+            android:title="@string/pref_source"
+            app:iconSpaceReserved="false"
+            app:singleLineTitle="false" />
 
         <Preference
-            android:icon="@drawable/ic_mark"
             android:key="about_credits"
             android:summary="@string/pref_credits_summary"
-            android:title="@string/pref_credits" />
+            android:title="@string/pref_credits"
+            app:iconSpaceReserved="false"
+            app:singleLineTitle="false" />
 
         <Preference
-            android:icon="@drawable/ic_update"
             android:key="about_version"
-            android:title="@string/pref_version" />
+            android:title="@string/pref_version"
+            app:iconSpaceReserved="false"
+            app:singleLineTitle="false" />
     </PreferenceCategory>
 </PreferenceScreen>

@@ -67,19 +67,13 @@ fun displayState(service: VpnState, pendingStart: Boolean): VpnState =
 
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var powerBezel: View
     private lateinit var powerButton: View
     private lateinit var powerProgress: CircularProgressIndicator
     private lateinit var powerIcon: ImageView
-    private lateinit var powerLabel: TextView
-    private lateinit var statusPill: View
-    private lateinit var statusDot: View
     private lateinit var statusText: TextView
     private lateinit var statusSubtitle: TextView
     private lateinit var privateDnsBanner: View
-    private lateinit var versionPill: View
-    private lateinit var versionDot: View
-    private lateinit var versionPillText: TextView
+    private lateinit var footerText: TextView
     private lateinit var updateBanner: View
     private lateinit var updateBannerTitle: TextView
     private lateinit var updateBannerSummary: TextView
@@ -89,7 +83,8 @@ class MainActivity : AppCompatActivity() {
     private var lastServiceState = VpnState.OFF
     private var rendered: VpnState? = null
     private var colorAnimator: ValueAnimator? = null
-    private var currentFg = 0
+    private var currentIcon = 0
+    private var currentDisc = 0
 
     private val ticker = object : Runnable {
         override fun run() {
@@ -135,24 +130,19 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
         applyEdgeToEdge(findViewById(R.id.mainRoot))
 
-        powerBezel = findViewById(R.id.powerBezel)
         powerButton = findViewById(R.id.powerButton)
         powerProgress = findViewById(R.id.powerProgress)
         powerIcon = findViewById(R.id.powerIcon)
-        powerLabel = findViewById(R.id.powerLabel)
-        statusPill = findViewById(R.id.statusPill)
-        statusDot = findViewById(R.id.statusDot)
         statusText = findViewById(R.id.statusText)
         statusSubtitle = findViewById(R.id.statusSubtitle)
         privateDnsBanner = findViewById(R.id.privateDnsWarning)
-        versionPill = findViewById(R.id.versionPill)
-        versionDot = findViewById(R.id.versionDot)
-        versionPillText = findViewById(R.id.versionPillText)
+        footerText = findViewById(R.id.footerText)
         updateBanner = findViewById(R.id.updateBanner)
         updateBannerTitle = findViewById(R.id.updateBannerTitle)
         updateBannerSummary = findViewById(R.id.updateBannerSummary)
 
-        currentFg = ContextCompat.getColor(this, R.color.text_secondary)
+        currentIcon = ContextCompat.getColor(this, R.color.text_primary)
+        currentDisc = ContextCompat.getColor(this, R.color.surface_2)
 
         powerButton.setOnClickListener { v ->
             v.animate().scaleX(0.96f).scaleY(0.96f).setDuration(80).withEndAction {
@@ -164,11 +154,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.settingsButton).setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
-        findViewById<View>(R.id.handleText).setOnClickListener {
-            openUrl(this, Links.GITHUB)
-        }
-        versionPill.setOnClickListener { openUpdates(autoDownload = false) }
-        findViewById<View>(R.id.footerText).setOnClickListener { openUpdates(autoDownload = false) }
+        footerText.setOnClickListener { openUpdates(autoDownload = false) }
         findViewById<View>(R.id.updateBannerUpdate).setOnClickListener { openUpdates(autoDownload = true) }
         findViewById<View>(R.id.updateBannerLater).setOnClickListener { dismissBanner() }
 
@@ -178,9 +164,6 @@ class MainActivity : AppCompatActivity() {
             } catch (_: Exception) {
             }
         }
-
-        findViewById<TextView>(R.id.footerText).text =
-            getString(R.string.footer_format, appVersionName(this))
 
         UpdateScheduler.sync(this)
         lastServiceState = DpiVpnService.currentState
@@ -294,80 +277,60 @@ class MainActivity : AppCompatActivity() {
         }
         rendered = state
 
-        val accent = ContextCompat.getColor(this, R.color.accent)
-        val accentOn = ContextCompat.getColor(this, R.color.accent_on)
-        val secondary = ContextCompat.getColor(this, R.color.text_secondary)
-
-        val fg: Int
         when (state) {
             VpnState.ON -> {
-                powerBezel.setBackgroundResource(R.drawable.bg_power_bezel_on)
-                powerButton.setBackgroundResource(R.drawable.bg_power_on)
-                powerLabel.text = getString(R.string.button_on)
-                statusPill.setBackgroundResource(R.drawable.bg_status_pill_on)
-                statusDot.setBackgroundResource(R.drawable.dot_on)
-                statusText.setTextColor(accent)
                 statusText.text = getString(R.string.status_on)
                 powerButton.contentDescription = getString(R.string.power_desc_on)
-                fg = accentOn
                 powerProgress.hide()
                 handler.removeCallbacks(ticker)
                 handler.post(ticker)
             }
             VpnState.STARTING -> {
-                powerBezel.setBackgroundResource(R.drawable.bg_power_bezel_off)
-                powerButton.setBackgroundResource(R.drawable.bg_power_starting)
-                powerLabel.text = getString(R.string.button_starting)
-                statusPill.setBackgroundResource(R.drawable.bg_status_pill)
-                statusDot.setBackgroundResource(R.drawable.dot_on)
-                statusText.setTextColor(secondary)
                 statusText.text = getString(R.string.status_starting)
                 powerButton.contentDescription = getString(R.string.status_starting)
-                fg = accent
                 powerProgress.show()
                 handler.removeCallbacks(ticker)
             }
             VpnState.OFF -> {
-                powerBezel.setBackgroundResource(R.drawable.bg_power_bezel_off)
-                powerButton.setBackgroundResource(R.drawable.bg_power_off)
-                powerLabel.text = getString(R.string.button_off)
-                statusPill.setBackgroundResource(R.drawable.bg_status_pill)
-                statusDot.setBackgroundResource(R.drawable.dot_off)
-                statusText.setTextColor(secondary)
                 statusText.text = getString(R.string.status_off)
                 powerButton.contentDescription = getString(R.string.power_desc)
-                fg = secondary
                 powerProgress.hide()
                 handler.removeCallbacks(ticker)
             }
         }
-        animateForeground(fg, animate)
-        if (animate) {
-            powerBezel.scaleX = 0.985f
-            powerBezel.scaleY = 0.985f
-            powerBezel.animate().scaleX(1f).scaleY(1f).setDuration(200L).start()
-        }
+        val on = state == VpnState.ON
+        animateDisc(
+            disc = ContextCompat.getColor(this, if (on) R.color.accent else R.color.surface_2),
+            icon = ContextCompat.getColor(this, if (on) R.color.accent_on else R.color.text_primary),
+            animate = animate
+        )
         updateSubtitle()
     }
 
-    private fun animateForeground(target: Int, animate: Boolean) {
+    private fun animateDisc(disc: Int, icon: Int, animate: Boolean) {
         colorAnimator?.cancel()
         if (!animate) {
-            applyForeground(target)
+            applyDisc(disc, icon)
             return
         }
-        val from = currentFg
-        colorAnimator = ValueAnimator.ofObject(ArgbEvaluator(), from, target).apply {
-            duration = 180L
-            addUpdateListener { applyForeground(it.animatedValue as Int) }
+        val fromDisc = currentDisc
+        val fromIcon = currentIcon
+        val blend = ArgbEvaluator()
+        colorAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 220L
+            addUpdateListener {
+                val t = it.animatedFraction
+                applyDisc(blend.evaluate(t, fromDisc, disc) as Int, blend.evaluate(t, fromIcon, icon) as Int)
+            }
             start()
         }
     }
 
-    private fun applyForeground(color: Int) {
-        currentFg = color
-        ImageViewCompat.setImageTintList(powerIcon, ColorStateList.valueOf(color))
-        powerLabel.setTextColor(color)
+    private fun applyDisc(disc: Int, icon: Int) {
+        currentDisc = disc
+        currentIcon = icon
+        powerButton.backgroundTintList = ColorStateList.valueOf(disc)
+        ImageViewCompat.setImageTintList(powerIcon, ColorStateList.valueOf(icon))
     }
 
     private fun updateSubtitle() {
@@ -397,21 +360,15 @@ class MainActivity : AppCompatActivity() {
         val latest = prefs.latestAvailableTag
         val hasUpdate = UpdatePolicy.hasUpdate(latest, current)
 
-        if (hasUpdate) {
-            versionPill.setBackgroundResource(R.drawable.bg_pill_accent)
-            versionDot.visibility = View.VISIBLE
-            versionPillText.setTextColor(ContextCompat.getColor(this, R.color.accent))
-            versionPillText.text = latest
-            versionPill.contentDescription = getString(R.string.update_ready_format, latest)
-        } else {
-            versionPill.setBackgroundResource(R.drawable.bg_pill)
-            versionDot.visibility = View.GONE
-            versionPillText.setTextColor(ContextCompat.getColor(this, R.color.text_secondary))
-            versionPillText.text = getString(R.string.version_tag_format, current)
-            versionPill.contentDescription = getString(R.string.updates_title)
-        }
+        val showBanner = UpdatePolicy.shouldShowBanner(latest, prefs.dismissedBannerTag, current)
+        // Once the banner is put away, the footer keeps the update in reach.
+        val footerUpdate = hasUpdate && !showBanner
+        footerText.text =
+            if (footerUpdate) getString(R.string.update_ready_format, latest)
+            else getString(R.string.footer_format, current)
+        footerText.setTextColor(ContextCompat.getColor(this, if (footerUpdate) R.color.accent else R.color.text_muted))
 
-        if (UpdatePolicy.shouldShowBanner(latest, prefs.dismissedBannerTag, current)) {
+        if (showBanner) {
             updateBannerTitle.text = getString(R.string.update_ready_format, latest)
             updateBannerSummary.text = prefs.latestSummary ?: getString(R.string.update_notif_body_default)
             if (updateBanner.visibility != View.VISIBLE) {
@@ -461,6 +418,7 @@ class MainActivity : AppCompatActivity() {
         updateBanner.animate().alpha(0f).setDuration(160L).withEndAction {
             updateBanner.visibility = View.GONE
             updateBanner.alpha = 1f
+            renderUpdateState()
         }.start()
     }
 

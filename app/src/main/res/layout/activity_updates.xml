@@ -29,16 +29,15 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingStart="16dp"
+            android:paddingStart="4dp"
             android:paddingTop="4dp"
-            android:paddingEnd="16dp"
+            android:paddingEnd="4dp"
             android:paddingBottom="24dp">
 
             <!-- Status card -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@drawable/bg_card"
                 android:orientation="vertical"
                 android:padding="16dp">
 
@@ -62,7 +61,7 @@
 
                         <TextView
                             android:id="@+id/currentVersion"
-                            style="@style/Text.Title"
+                            style="@style/Text.Headline"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:fontFeatureSettings="tnum" />
@@ -72,11 +71,6 @@
                         android:id="@+id/statusChip"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:background="@drawable/bg_chip_neutral"
-                        android:paddingStart="10dp"
-                        android:paddingTop="4dp"
-                        android:paddingEnd="10dp"
-                        android:paddingBottom="4dp"
                         android:textColor="@color/text_secondary"
                         android:textSize="12sp" />
                 </LinearLayout>
@@ -210,8 +204,8 @@
                 style="@style/Text.Section"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="24dp"
+                android:layout_marginStart="16dp"
+                android:layout_marginTop="16dp"
                 android:layout_marginBottom="8dp"
                 android:text="@string/updates_all_versions" />
 
@@ -220,7 +214,6 @@
                 android:id="@+id/stateGroup"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@drawable/bg_card"
                 android:gravity="center_horizontal"
                 android:orientation="vertical"
                 android:padding="20dp">

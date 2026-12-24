@@ -7,6 +7,11 @@ Full notes for each version: [Releases](https://github.com/srxnvseid/goodbyedpi-
 ### Added
 - Messages from the developer as a notification, or inside the app when notifications are blocked. Settings → Updates turns them off.
 
+### Changed
+- New minimal design: one large switch, a clear status line, and no boxes or outlines around everything.
+- Settings start with Connection. The expert options appear only when Bypass mode is Custom.
+- The home screen fits landscape and large text.
+
 ## 0.5.0 - 2026-12-24
 
 ### Fixed

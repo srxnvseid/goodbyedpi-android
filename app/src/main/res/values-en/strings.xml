@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="handle_desc">Developer\'s GitHub profile</string>
     <string name="button_on">ON</string>
     <string name="button_off">OFF</string>
-    <string name="button_starting">STARTING</string>
     <string name="power_desc">Turn protection on</string>
     <string name="power_desc_on">Turn protection off</string>
     <string name="status_on">Protection is on</string>
@@ -118,7 +116,6 @@
     <string name="chip_current">Current</string>
     <string name="chip_latest">Latest</string>
     <string name="chip_newer">Newer</string>
-    <string name="chip_older">Older</string>
     <string name="chip_prerelease">Pre-release</string>
     <string name="no_apk_for_device">No APK for this device</string>
     <string name="show_more">Show more</string>

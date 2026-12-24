@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The power disc. Its colour is animated in code through the background tint. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
-    <solid android:color="@color/warning" />
+    <solid android:color="@color/surface_2" />
 </shape>

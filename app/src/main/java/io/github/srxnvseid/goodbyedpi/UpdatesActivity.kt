@@ -233,17 +233,17 @@ class UpdatesActivity : AppCompatActivity() {
 
         val update = latest
         when {
-            loading -> setChip(statusChip, R.string.status_checking, R.drawable.bg_chip_neutral, R.color.text_secondary)
-            update != null -> setChip(statusChip, R.string.status_update_available, R.drawable.bg_chip_accent, R.color.accent)
-            lastError != null -> setChip(statusChip, R.string.status_offline, R.drawable.bg_chip_warning, R.color.warning_text)
-            else -> setChip(statusChip, R.string.status_up_to_date, R.drawable.bg_chip_accent, R.color.accent)
+            loading -> setChip(statusChip, R.string.status_checking, R.color.text_secondary)
+            update != null -> setChip(statusChip, R.string.status_update_available, R.color.accent)
+            lastError != null -> setChip(statusChip, R.string.status_offline, R.color.warning_text)
+            else -> setChip(statusChip, R.string.status_up_to_date, R.color.accent)
         }
 
         val downloading = DownloadController.isRunning
         if (update != null && !downloading) {
             updateCallout.visibility = View.VISIBLE
             calloutTitle.text = getString(R.string.update_ready_format, update.tag)
-            val notes = ReleaseSelector.plainNotes(update.body)
+            val notes = notesPreview(ReleaseSelector.plainNotes(update.body), update.tag)
             calloutNotes.text = notes.ifEmpty { getString(R.string.update_notif_body_default) }
             val apk = ReleaseSelector.selectApkAsset(update.assets, UpdateChecker.supportedAbis())
             calloutSize.text = apk?.takeIf { it.size > 0 }?.let { getString(R.string.download_size_format, formatMegabytes(it.size)) } ?: ""
@@ -257,9 +257,8 @@ class UpdatesActivity : AppCompatActivity() {
         }
     }
 
-    private fun setChip(view: TextView, text: Int, bg: Int, color: Int) {
+    private fun setChip(view: TextView, text: Int, color: Int) {
         view.setText(text)
-        view.setBackgroundResource(bg)
         view.setTextColor(ContextCompat.getColor(this, color))
     }
 
@@ -297,7 +296,7 @@ class UpdatesActivity : AppCompatActivity() {
             val item = inflater.inflate(R.layout.item_release, releaseList, false)
             bindRelease(item, release, newestStable)
             if (release.tag == highlightTag) {
-                item.setBackgroundResource(R.drawable.bg_card_highlight)
+                item.setBackgroundResource(R.drawable.bg_card_accent)
                 highlightView = item
             }
             releaseList.addView(item)
@@ -311,11 +310,11 @@ class UpdatesActivity : AppCompatActivity() {
 
         val chip = item.findViewById<TextView>(R.id.releaseChip)
         when {
-            cmp == 0 -> setChip(chip, R.string.chip_current, R.drawable.bg_chip_accent, R.color.accent)
-            release.prerelease -> setChip(chip, R.string.chip_prerelease, R.drawable.bg_chip_warning, R.color.warning_text)
-            release.tag == newestStable -> setChip(chip, R.string.chip_latest, R.drawable.bg_chip_accent, R.color.accent)
-            cmp > 0 -> setChip(chip, R.string.chip_newer, R.drawable.bg_chip_neutral, R.color.text_secondary)
-            else -> setChip(chip, R.string.chip_older, R.drawable.bg_chip_neutral, R.color.text_secondary)
+            cmp == 0 -> setChip(chip, R.string.chip_current, R.color.accent)
+            release.prerelease -> setChip(chip, R.string.chip_prerelease, R.color.warning_text)
+            release.tag == newestStable -> setChip(chip, R.string.chip_latest, R.color.accent)
+            cmp > 0 -> setChip(chip, R.string.chip_newer, R.color.text_secondary)
+            else -> chip.visibility = View.GONE
         }
 
         val apk = ReleaseSelector.selectApkAsset(release.assets, UpdateChecker.supportedAbis())
@@ -335,14 +334,12 @@ class UpdatesActivity : AppCompatActivity() {
             notesView.visibility = View.GONE
             expandBtn.visibility = View.GONE
         } else {
-            notesView.text = notes
             val long = notes.length > 160 || notes.count { it == '\n' } >= 3
             expandBtn.visibility = if (long) View.VISIBLE else View.GONE
-            applyExpanded(notesView, expandBtn, release.tag in expanded)
+            applyExpanded(notesView, expandBtn, notes, release.tag)
             expandBtn.setOnClickListener {
-                val now = release.tag !in expanded
-                if (now) expanded.add(release.tag) else expanded.remove(release.tag)
-                applyExpanded(notesView, expandBtn, now)
+                if (!expanded.remove(release.tag)) expanded.add(release.tag)
+                applyExpanded(notesView, expandBtn, notes, release.tag)
             }
         }
 
@@ -369,15 +366,23 @@ class UpdatesActivity : AppCompatActivity() {
         action.isEnabled = !DownloadController.isRunning
     }
 
-    private fun applyExpanded(notes: TextView, button: MaterialButton, isExpanded: Boolean) {
-        notes.maxLines = if (isExpanded) Int.MAX_VALUE else 3
+    /** The first lines that say something: no blank lines, no title that repeats the version. */
+    private fun notesPreview(notes: String, tag: String): String {
+        val lines = notes.lines().filter { it.isNotBlank() }
+        val body = if (lines.size > 1 && lines[0].trim().endsWith(tag)) lines.drop(1) else lines
+        return body.joinToString("\n")
+    }
+
+    private fun applyExpanded(view: TextView, button: MaterialButton, notes: String, tag: String) {
+        val isExpanded = tag in expanded
+        view.text = if (isExpanded) notes else notesPreview(notes, tag)
+        view.maxLines = if (isExpanded) Int.MAX_VALUE else 3
         button.setText(if (isExpanded) R.string.show_less else R.string.show_more)
     }
 
     private fun stylePrimary(button: MaterialButton) {
         button.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.accent))
         button.setTextColor(ContextCompat.getColor(this, R.color.accent_on))
-        button.strokeWidth = 0
     }
 
     private fun formatDate(iso: String): String {

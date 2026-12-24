@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Normal height -->
+    <dimen name="power_disc">192dp</dimen>
+    <dimen name="power_ring">212dp</dimen>
+    <dimen name="power_icon">64dp</dimen>
+    <dimen name="power_gap">32dp</dimen>
+</resources>
