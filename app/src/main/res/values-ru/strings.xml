@@ -58,7 +58,7 @@
     <string name="bypass_alternative">Альтернативный</string>
     <string name="bypass_classic">Классический (v0.1)</string>
     <string name="bypass_custom">Свой</string>
-    <string name="bypass_standard_desc">Скрывает имя сайта от фильтра тремя способами. Лучший выбор для большинства сетей.</string>
+    <string name="bypass_standard_desc">Скрывает имя сайта от фильтра тремя способами. Для строгих сетей; новые соединения начинаются чуть медленнее.</string>
     <string name="bypass_fast_desc">Страницы открываются быстрее, меньше потерь пакетов. Если сайт не открывается, вернитесь к Стандартному.</string>
     <string name="bypass_alternative_desc">Попробуйте, если приложение поиска, видео или некоторые сайты не открываются в Стандартном режиме.</string>
     <string name="bypass_classic_desc">Работает как v0.1 (GoodbyeDPI -9 на компьютере).</string>

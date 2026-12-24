@@ -58,7 +58,7 @@
     <string name="bypass_alternative">Alternativ</string>
     <string name="bypass_classic">Klassik (v0.1)</string>
     <string name="bypass_custom">Fərdi</string>
-    <string name="bypass_standard_desc">Sayt adını filtrdən üç üsulla gizlədir. Əksər şəbəkələr üçün ən yaxşı seçim.</string>
+    <string name="bypass_standard_desc">Saytın adını filtrdən üç üsulla gizlədir. Ciddi bloklanan şəbəkələr üçün; yeni bağlantılar bir az gec başlayır.</string>
     <string name="bypass_fast_desc">Saytlar daha tez açılır və daha az paket itir. Bəzi saytlar açılmasa Standart rejimə qayıdın.</string>
     <string name="bypass_alternative_desc">Axtarış tətbiqi, video və ya bəzi saytlar Standart rejimdə açılmırsa sınayın.</string>
     <string name="bypass_classic_desc">v0.1-dəki kimi işləyir (kompüterdəki GoodbyeDPI -9).</string>
