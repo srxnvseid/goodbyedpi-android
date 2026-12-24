@@ -72,8 +72,9 @@ Android requires for an in-place update. The same formula lives in
 
 Easiest release flow (no command line):
 
-1. Optional: add `docs/releases/vX.Y.Z.md` on `main` in the browser
-   (*Add file → Create new file*) with plain-language notes.
+1. Add `docs/releases/vX.Y.Z.md` on `main` in the browser
+   (*Add file → Create new file*) with plain-language notes, the first line in
+   Azerbaijani (see below).
 2. Open **Actions → Release → Run workflow**, choose branch `main`, type the
    version (`0.2.1`, or `0.3.0-rc1` for a pre-release) and press **Run workflow**.
    CI tags `main`, builds, signs and publishes. Works from a phone browser too.
@@ -88,6 +89,10 @@ git add docs/releases/v0.2.1.md; git commit -m "docs: v0.2.1 notes"
 git tag v0.2.1
 git push origin v0.2.1
 ```
+
+**Always start the notes with one or two sentences in Azerbaijani**, right after the
+title. The update notification shows the first line that is not a heading, in every
+app language, so everyone gets it in Azerbaijani. This makes the notes file required.
 
 If `docs/releases/<tag>.md` exists it becomes the release body; otherwise
 GitHub generates notes. Tags containing `-` (`v0.3.0-rc1`) are published as
