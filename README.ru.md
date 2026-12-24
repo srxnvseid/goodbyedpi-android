@@ -21,7 +21,7 @@
 
 ## Установка
 
-1. Скачайте **`GoodbyeDPI-v0.6.0-universal.apk`** из раздела [Releases](https://github.com/srxnvseid/goodbyedpi-android/releases) (подходит для всех телефонов; для меньшего размера можно выбрать `arm64-v8a`).
+1. Скачайте **`GoodbyeDPI-v0.6.1-universal.apk`** из раздела [Releases](https://github.com/srxnvseid/goodbyedpi-android/releases) (подходит для всех телефонов; для меньшего размера можно выбрать `arm64-v8a`).
 2. Откройте файл и установите приложение (при необходимости разрешите установку из неизвестных источников).
 
 ## Как пользоваться

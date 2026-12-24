@@ -2,6 +2,14 @@
 
 Full notes for each version: [Releases](https://github.com/srxnvseid/goodbyedpi-android/releases).
 
+## 0.6.1 - 2026-12-24
+
+### Added
+- **AZ / EN / RU** language bar on the home screen; switches the app language without changing the phone's system language and persists across restarts.
+
+### Changed
+- Refined Azerbaijani Settings menu titles and descriptions for clearer everyday reading.
+
 ## 0.6.0 - 2026-12-24
 
 ### Added
