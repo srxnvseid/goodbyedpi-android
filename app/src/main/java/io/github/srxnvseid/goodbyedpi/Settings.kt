@@ -38,6 +38,10 @@ class Settings(private val prefs: SharedPreferences) {
     val dnsServer: DnsServer
         get() = DnsServer.byId(prefs.getString(KEY_DNS_SERVER, null))
 
+    /** Packages that use the network directly, outside protection. */
+    val excludedApps: Set<String>
+        get() = prefs.getStringSet(KEY_EXCLUDED_APPS, null).orEmpty()
+
     val includePrereleases: Boolean
         get() = prefs.getBoolean(KEY_INCLUDE_PRERELEASES, false)
 
@@ -81,6 +85,7 @@ class Settings(private val prefs: SharedPreferences) {
         const val KEY_TLSREC = "tlsrec"
         const val KEY_HOST_SPLIT = "host_split"
         const val KEY_DNS_SERVER = "dns_server"
+        const val KEY_EXCLUDED_APPS = "excluded_apps"
         const val KEY_AUTO_UPDATE_CHECK = "auto_update_check"
         const val KEY_INCLUDE_PRERELEASES = "include_prereleases"
     }

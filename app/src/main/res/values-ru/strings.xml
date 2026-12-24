@@ -66,6 +66,8 @@
     <string name="pref_disorder">Обратный порядок</string>
     <string name="pref_disorder_summary">Первая часть приходит после остальных</string>
     <string name="pref_autostart">Запускать при включении телефона</string>
+    <string name="pref_excluded_apps">Приложения без защиты</string>
+    <string name="pref_excluded_apps_summary">Выбранные игры и приложения подключаются напрямую. Сработает при следующем включении защиты</string>
     <string name="pref_ipv6">Использовать IPv6</string>
     <string name="pref_ipv6_summary">Автоматически отключается, если в сети нет IPv6, чтобы сайты не тормозили</string>
     <string name="pref_always_on_title">Постоянный VPN</string>

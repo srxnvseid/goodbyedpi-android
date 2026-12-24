@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.LinkProperties
@@ -70,7 +71,12 @@ fun buildTunnelYaml(port: Int): String = buildString {
     appendLine("  udp: 'udp'")
 }
 
-fun configureBuilder(b: VpnBuilderLike, ipv6: Boolean, own: String) {
+fun configureBuilder(
+    b: VpnBuilderLike,
+    ipv6: Boolean,
+    own: String,
+    excludedApps: Set<String> = emptySet()
+) {
     b.setSession("GoodbyeDPI")
     b.setMtu(LaptopConfig.VPN_MTU)
     b.addAddress(LaptopConfig.VPN_ADDR4, LaptopConfig.VPN_PREFIX4)
@@ -82,6 +88,7 @@ fun configureBuilder(b: VpnBuilderLike, ipv6: Boolean, own: String) {
         b.addDnsServer(LaptopConfig.VDNS6)
     }
     b.addDisallowedApplication(own)
+    (excludedApps - own).forEach { b.addDisallowedApplication(it) }
     // A VPN is "metered" by default on Android 10+, which makes Google apps,
     // Play Store and others hold back downloads and sync. Inherit from the
     // real network instead.
@@ -179,12 +186,14 @@ class DpiVpnService : VpnService() {
                 return
             }
 
+            tryDecoyOnOldKernel(port)
+
             // DNS failover targets: the real network's resolvers (read before the
             // tunnel exists, so they are not our own virtual resolver).
             pushSystemDns()
 
             val builder = Builder()
-            configureBuilder(RealVpnBuilder(builder), ipv6 = ipv6, own = packageName)
+            configureBuilder(RealVpnBuilder(builder), ipv6 = ipv6, own = packageName, excludedApps = settings.excludedApps)
             val tun = builder.establish()
             if (tun == null || stopping.get()) {
                 Log.e(TAG, "VpnService.Builder.establish() returned null (or stopped)")
@@ -222,6 +231,19 @@ class DpiVpnService : VpnService() {
             requestTileUpdate()
             watchNetworks()
             startSelfTest(port, dns, profile.fakeOn)
+        }
+    }
+
+    /**
+     * Old kernels run the decoy on some phones and break it on others. Find out
+     * with our own handshakes before the tunnel exists, so apps never see a
+     * broken decoy. Offline, the guard decides from the first app connections.
+     */
+    private fun tryDecoyOnOldKernel(port: Int) {
+        for (host in SELF_TEST_HOSTS) {
+            if (stopping.get() || !Native.fakeOnTrial()) return
+            val ok = NetworkHealth.tlsThroughEngine(port, host, timeoutMs = 2000)
+            Log.i(TAG, "old kernel, decoy trial $host: ${if (ok) "ok" else "failed"}")
         }
     }
 
@@ -431,7 +453,7 @@ class DpiVpnService : VpnService() {
             .setContentText(
                 getString(if (compat) R.string.notif_compat_mode else R.string.notif_tap_to_open)
             )
-            .setSmallIcon(R.drawable.ic_shield)
+            .setSmallIcon(R.drawable.ic_mark)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
@@ -507,7 +529,11 @@ class DpiVpnService : VpnService() {
         }
 
         override fun addDisallowedApplication(packageName: String) {
-            delegate.addDisallowedApplication(packageName)
+            try {
+                delegate.addDisallowedApplication(packageName)
+            } catch (e: PackageManager.NameNotFoundException) {
+                Log.i(TAG, "excluded app is not installed any more: $packageName")
+            }
         }
 
         override fun setMetered(metered: Boolean) {

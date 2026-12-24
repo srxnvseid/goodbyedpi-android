@@ -106,6 +106,13 @@ Java_io_github_srxnvseid_goodbyedpi_Native_fakeState(JNIEnv *env, jobject thiz) 
 }
 
 JNIEXPORT jboolean JNICALL
+Java_io_github_srxnvseid_goodbyedpi_Native_fakeOnTrial(JNIEnv *env, jobject thiz) {
+    (void)env;
+    (void)thiz;
+    return guard_on_trial() ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jboolean JNICALL
 Java_io_github_srxnvseid_goodbyedpi_Native_dnsFallbackActive(JNIEnv *env, jobject thiz) {
     (void)env;
     (void)thiz;

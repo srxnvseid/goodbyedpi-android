@@ -6,6 +6,7 @@
 #include "loop.h"
 #include "quic.h"
 #include "redirect.h"
+#include "shape.h"
 #include "socks5.h"
 #include "tls.h"
 
@@ -45,6 +46,8 @@ enum fake_probe {
 struct dns_pend {
     bool used;
     bool fb_sent;
+    bool sys_sent;
+    uint64_t fb_ms;
     uint16_t id;
     uint16_t len;
     uint64_t sent_ms;
@@ -82,6 +85,10 @@ struct tcp_conn {
     bool remote_eof;
     bool desync_done;
     uint8_t fake_probe;
+    bool shape_wait;    /* hello sent, server has not answered yet */
+    bool shape_classic; /* it was sent in v0.1's shape */
+    uint64_t hello_ms;
+    union addr remote_addr;
     int remote_family;
     uint64_t last_active_ms;
 
@@ -126,6 +133,7 @@ static bool kernel_supports_fake(void) {
 
 void relay_set_config(const struct engine_cfg *cfg) {
     dnsfb_reset();
+    shape_reset();
     guard_reset(cfg ? cfg->fake_on : GDPI_FAKE, kernel_supports_fake());
     if (!cfg) {
         g_cfg.split_pos = GDPI_SPLIT_POS;
@@ -162,6 +170,14 @@ static void compact_c2s(struct tcp_conn *c);
 static size_t prepare_first_payload(struct tcp_conn *c, enum kind k) {
     size_t split = (size_t)g_cfg.split_pos;
     if (k == K_OTHER || (!g_cfg.tlsrec && !g_cfg.host_split)) {
+        return split;
+    }
+    c->shape_classic = shape_use_classic(&c->remote_addr);
+    if (k == K_TLS_HELLO) {
+        c->shape_wait = true;
+        c->hello_ms = loop_now_ms();
+    }
+    if (c->shape_classic) {
         return split;
     }
     compact_c2s(c);
@@ -263,6 +279,9 @@ static void close_conn(struct tcp_conn *c) {
     }
     c->closed = true;
     conn_list_remove(c);
+    if (c->shape_wait && loop_now_ms() - c->hello_ms >= SHAPE_SILENT_MS) {
+        shape_failed(&c->remote_addr, c->shape_classic);
+    }
 
     if (c->client_ev.fd >= 0) {
         loop_del_fd(c->client_ev.fd);
@@ -472,7 +491,7 @@ static void start_tcp_connect(struct tcp_conn *c, const union addr *requested) {
     } else if (dnsfb_primary_suspect()) {
         /* DNS over TCP while the upstream is unreachable: use a fallback. */
         union addr fb[DNSFB_MAX_TARGETS];
-        int nfb = dnsfb_targets(target.sa.sa_family, fb, DNSFB_MAX_TARGETS);
+        int nfb = dnsfb_targets(target.sa.sa_family, false, fb, DNSFB_MAX_TARGETS);
         if (nfb > 0) {
             target = fb[0];
         }
@@ -502,6 +521,7 @@ static void start_tcp_connect(struct tcp_conn *c, const union addr *requested) {
     setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
 
     c->remote_family = target.sa.sa_family;
+    c->remote_addr = target;
     c->remote_ev.fd = fd;
     c->remote_ev.on_event = on_remote_event;
 
@@ -629,9 +649,9 @@ static struct udp_flow *find_or_create_udp_flow(struct tcp_conn *c,
     return f;
 }
 
-static void dns_send_fallbacks(struct udp_flow *f, const uint8_t *q, size_t len) {
+static void dns_send_fallbacks(struct udp_flow *f, bool system, const uint8_t *q, size_t len) {
     union addr fb[DNSFB_MAX_TARGETS];
-    int n = dnsfb_targets(f->remote_dst.sa.sa_family, fb, DNSFB_MAX_TARGETS);
+    int n = dnsfb_targets(f->remote_dst.sa.sa_family, system, fb, DNSFB_MAX_TARGETS);
     for (int i = 0; i < n; i++) {
         sendto(f->ev.fd, q, len, MSG_NOSIGNAL, &fb[i].sa, addr_socklen(&fb[i]));
     }
@@ -668,10 +688,12 @@ static void dns_track(struct udp_flow *f, const uint8_t *q, size_t len) {
     p->sent_ms = now;
     memcpy(p->q, q, len);
     p->fb_sent = false;
+    p->sys_sent = false;
     if (dnsfb_primary_suspect()) {
         /* Upstream is known to be unreachable: do not make every lookup wait. */
-        dns_send_fallbacks(f, q, len);
+        dns_send_fallbacks(f, false, q, len);
         p->fb_sent = true;
+        p->fb_ms = now;
     }
 }
 
@@ -700,8 +722,12 @@ static void dns_tick_flow(struct udp_flow *f, uint64_t now) {
             p->used = false;
         } else if (!p->fb_sent && age >= DNSFB_TIMEOUT_MS) {
             dnsfb_primary_timeout();
-            dns_send_fallbacks(f, p->q, p->len);
+            dns_send_fallbacks(f, false, p->q, p->len);
             p->fb_sent = true;
+            p->fb_ms = now;
+        } else if (p->fb_sent && !p->sys_sent && now - p->fb_ms >= DNSFB_SYSTEM_DELAY_MS) {
+            dns_send_fallbacks(f, true, p->q, p->len);
+            p->sys_sent = true;
         }
     }
 }
@@ -1030,6 +1056,23 @@ static void on_remote_event(struct ev_node *node, uint32_t events) {
         }
         enter_relay_state(c);
         return;
+    }
+
+    if (c->shape_wait && (events & (EPOLLIN | EPOLLHUP | EPOLLERR))) {
+        uint8_t first = 0;
+        ssize_t n = recv(node->fd, &first, 1, MSG_PEEK);
+        bool retry = n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR);
+        if (!retry) {
+            c->shape_wait = false;
+            if (n <= 0 || first == 0x15) {
+                /* Closed, reset or TLS alert instead of a server hello. */
+                shape_failed(&c->remote_addr, c->shape_classic);
+            }
+            if (n < 0) {
+                close_conn(c);
+                return;
+            }
+        }
     }
 
     if (events & EPOLLERR) {

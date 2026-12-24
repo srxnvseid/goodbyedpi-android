@@ -83,7 +83,7 @@ void dnsfb_set_system(const char *list) {
     pthread_mutex_unlock(&g_mu);
 }
 
-int dnsfb_targets(int family, union addr *out, int max) {
+int dnsfb_targets(int family, bool system, union addr *out, int max) {
     int count = 0;
     if (!out || max <= 0) {
         return 0;
@@ -91,13 +91,13 @@ int dnsfb_targets(int family, union addr *out, int max) {
     const char *const *pub = (family == AF_INET6) ? PUBLIC6 : PUBLIC4;
     size_t npub = (family == AF_INET6) ? sizeof(PUBLIC6) / sizeof(PUBLIC6[0])
                                        : sizeof(PUBLIC4) / sizeof(PUBLIC4[0]);
-    for (size_t i = 0; i < npub && count < max; i++) {
+    for (size_t i = 0; !system && i < npub && count < max; i++) {
         if (make_addr(pub[i], &out[count])) {
             count++;
         }
     }
     pthread_mutex_lock(&g_mu);
-    for (int i = 0; i < g_sys_count && count < max; i++) {
+    for (int i = 0; system && i < g_sys_count && count < max; i++) {
         if (g_sys[i].sa.sa_family == family) {
             out[count++] = g_sys[i];
         }

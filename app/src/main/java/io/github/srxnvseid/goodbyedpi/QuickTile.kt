@@ -41,7 +41,7 @@ object QuickTile {
                     sbm.requestAddTileService(
                         ComponentName(activity, ToggleTileService::class.java),
                         activity.getString(R.string.app_name),
-                        Icon.createWithResource(activity, R.drawable.ic_shield),
+                        Icon.createWithResource(activity, R.drawable.ic_mark),
                         ContextCompat.getMainExecutor(activity)
                     ) { result ->
                         if (result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED ||

@@ -48,6 +48,12 @@
             android:title="@string/pref_dns"
             app:iconSpaceReserved="false" />
 
+        <MultiSelectListPreference
+            android:dialogTitle="@string/pref_excluded_apps"
+            android:key="excluded_apps"
+            android:title="@string/pref_excluded_apps"
+            app:iconSpaceReserved="false" />
+
         <SwitchPreferenceCompat
             android:defaultValue="false"
             android:key="autostart"
@@ -155,7 +161,7 @@
             android:title="@string/pref_source" />
 
         <Preference
-            android:icon="@drawable/ic_shield"
+            android:icon="@drawable/ic_mark"
             android:key="about_credits"
             android:summary="@string/pref_credits_summary"
             android:title="@string/pref_credits" />

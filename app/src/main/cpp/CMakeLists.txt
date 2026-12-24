@@ -95,6 +95,7 @@ add_library(goodbyedpi SHARED
     engine/fake.c
     engine/desync.c
     engine/guard.c
+    engine/shape.c
     engine/dnsfb.c
     engine/relay.c
 )

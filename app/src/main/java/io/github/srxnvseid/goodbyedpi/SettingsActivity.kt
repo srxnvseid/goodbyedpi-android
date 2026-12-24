@@ -9,6 +9,7 @@ import android.view.ViewGroup
 import androidx.appcompat.app.AppCompatActivity
 import androidx.preference.EditTextPreference
 import androidx.preference.ListPreference
+import androidx.preference.MultiSelectListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.SwitchPreferenceCompat
@@ -81,6 +82,22 @@ class SettingsActivity : AppCompatActivity() {
                 pref.setOnPreferenceChangeListener { _, _ ->
                     view?.post { findPreference<Preference>("engine_info")?.summary = engineSummary() }
                     true
+                }
+            }
+
+            findPreference<MultiSelectListPreference>(Settings.KEY_EXCLUDED_APPS)?.let { pref ->
+                val pm = ctx.packageManager
+                val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                val apps = pm.queryIntentActivities(launcher, 0)
+                    .filter { it.activityInfo.packageName != ctx.packageName }
+                    .associate { it.activityInfo.packageName to it.loadLabel(pm).toString() }
+                    .toList()
+                    .sortedBy { it.second.lowercase() }
+                pref.entryValues = apps.map { it.first }.toTypedArray()
+                pref.entries = apps.map { it.second }.toTypedArray()
+                pref.summaryProvider = Preference.SummaryProvider<MultiSelectListPreference> { p ->
+                    val names = apps.filter { it.first in p.values }.joinToString { it.second }
+                    names.ifEmpty { getString(R.string.pref_excluded_apps_summary) }
                 }
             }
 

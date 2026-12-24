@@ -60,6 +60,14 @@ class VpnSetupTest {
     }
 
     @Test
+    fun vpn_excludes_chosen_apps_and_itself_once() {
+        val fake = FakeVpnBuilder()
+        val own = "io.github.srxnvseid.goodbyedpi"
+        configureBuilder(fake, ipv6 = true, own = own, excludedApps = setOf("com.example.game", own))
+        assertEquals(listOf(own, "com.example.game"), fake.disallowedApps)
+    }
+
+    @Test
     fun vpn_is_not_metered() {
         val fake = FakeVpnBuilder()
         configureBuilder(fake, ipv6 = true, own = "io.github.srxnvseid.goodbyedpi")

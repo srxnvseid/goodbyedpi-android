@@ -31,6 +31,9 @@ object Native {
     /** Decoy state, see [FakeState.fromCode]. */
     external fun fakeState(): Int
 
+    /** Old kernel, and no handshake has shown yet whether the decoy works on it. */
+    external fun fakeOnTrial(): Boolean
+
     /** True while DNS goes to the fallback resolvers. */
     external fun dnsFallbackActive(): Boolean
     external fun tunnelRun(configYaml: String, tunFd: Int): Int

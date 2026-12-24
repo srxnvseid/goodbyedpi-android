@@ -29,7 +29,7 @@
                 android:layout_height="22dp"
                 android:layout_gravity="center"
                 android:importantForAccessibility="no"
-                android:src="@drawable/ic_shield"
+                android:src="@drawable/ic_mark"
                 app:tint="@color/accent" />
         </FrameLayout>
 

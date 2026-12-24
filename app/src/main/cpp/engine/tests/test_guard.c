@@ -17,14 +17,32 @@ static void kernel_versions(void) {
     assert(guard_kernel_release_ok("weird"));
 }
 
-static void off_by_user_or_kernel(void) {
+static void off_by_user_or_old_kernel(void) {
     guard_reset(false, true);
     assert(!guard_fake_allowed());
     assert(guard_state() == GUARD_FAKE_OFF_USER);
     guard_reset(true, false);
+    assert(guard_on_trial());
+    for (int i = 0; i < GUARD_FAIL_TRIAL; i++) {
+        assert(guard_fake_allowed());
+        guard_report(false);
+    }
     assert(!guard_fake_allowed());
+    assert(!guard_on_trial());
     assert(guard_state() == GUARD_FAKE_OFF_KERNEL);
     guard_reset(true, true);
+    assert(guard_fake_allowed());
+}
+
+/* v0.1 used the decoy on these phones; v0.3.0 took it away from all of them. */
+static void old_kernel_with_working_decoy(void) {
+    guard_reset(true, false);
+    guard_report(true);
+    assert(guard_fake_allowed());
+    assert(!guard_on_trial());
+    for (int i = 0; i < GUARD_FAIL_STREAK - 1; i++) {
+        guard_report(false);
+    }
     assert(guard_fake_allowed());
 }
 
@@ -61,7 +79,8 @@ static void success_resets_streak(void) {
 
 int main(void) {
     kernel_versions();
-    off_by_user_or_kernel();
+    off_by_user_or_old_kernel();
+    old_kernel_with_working_decoy();
     disables_after_first_failures();
     success_resets_streak();
     printf("test_guard: OK\n");

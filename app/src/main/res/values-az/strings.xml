@@ -66,6 +66,8 @@
     <string name="pref_disorder">Qarışıq sıra</string>
     <string name="pref_disorder_summary">Birinci hissə qalanından sonra çatır</string>
     <string name="pref_autostart">Telefon açılanda işə sal</string>
+    <string name="pref_excluded_apps">Qorumasız tətbiqlər</string>
+    <string name="pref_excluded_apps_summary">Seçilən oyun və tətbiqlər internetə birbaşa qoşulur. Qoruma növbəti dəfə açılanda işə düşür</string>
     <string name="pref_ipv6">IPv6 istifadə et</string>
     <string name="pref_ipv6_summary">Şəbəkədə IPv6 yoxdursa, avtomatik söndürülür ki, saytlar gecikməsin</string>
     <string name="pref_always_on_title">Həmişə açıq VPN</string>

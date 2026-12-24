@@ -66,6 +66,8 @@
     <string name="pref_disorder">Out-of-order send</string>
     <string name="pref_disorder_summary">The first part arrives after the rest</string>
     <string name="pref_autostart">Start when the phone turns on</string>
+    <string name="pref_excluded_apps">Apps without protection</string>
+    <string name="pref_excluded_apps_summary">Chosen games and apps connect directly. Applies the next time protection is turned on</string>
     <string name="pref_ipv6">Use IPv6</string>
     <string name="pref_ipv6_summary">Turned off automatically when the network has no IPv6, so sites don\'t stall</string>
     <string name="pref_always_on_title">Always-on VPN</string>

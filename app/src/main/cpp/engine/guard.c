@@ -13,6 +13,7 @@ static int g_state = GUARD_FAKE_ACTIVE;
 static int g_successes = 0;
 static int g_failures = 0;
 static int g_streak = 0;
+static bool g_old_kernel = false;
 
 bool guard_kernel_release_ok(const char *release) {
     if (!release || !release[0]) {
@@ -46,15 +47,18 @@ void guard_reset(bool user_fake_on, bool kernel_ok) {
     int st = GUARD_FAKE_ACTIVE;
     if (!user_fake_on) {
         st = GUARD_FAKE_OFF_USER;
-    } else if (!kernel_ok) {
-        st = GUARD_FAKE_OFF_KERNEL;
-        GLOGW("decoy disabled: kernel too old for zero-copy splice");
     }
+    __atomic_store_n(&g_old_kernel, !kernel_ok, __ATOMIC_RELAXED);
     __atomic_store_n(&g_state, st, __ATOMIC_RELAXED);
 }
 
 bool guard_fake_allowed(void) {
     return __atomic_load_n(&g_state, __ATOMIC_RELAXED) == GUARD_FAKE_ACTIVE;
+}
+
+bool guard_on_trial(void) {
+    return guard_fake_allowed() && __atomic_load_n(&g_old_kernel, __ATOMIC_RELAXED) &&
+           guard_successes() == 0;
 }
 
 void guard_report(bool success) {
@@ -69,8 +73,11 @@ void guard_report(bool success) {
     __atomic_add_fetch(&g_failures, 1, __ATOMIC_RELAXED);
     g_streak++;
     bool none_ok = __atomic_load_n(&g_successes, __ATOMIC_RELAXED) == 0;
-    if ((none_ok && g_streak >= GUARD_FAIL_FIRST) || g_streak >= GUARD_FAIL_STREAK) {
-        __atomic_store_n(&g_state, GUARD_FAKE_OFF_AUTO, __ATOMIC_RELAXED);
+    bool trial = guard_on_trial();
+    int first = trial ? GUARD_FAIL_TRIAL : GUARD_FAIL_FIRST;
+    if ((none_ok && g_streak >= first) || g_streak >= GUARD_FAIL_STREAK) {
+        __atomic_store_n(&g_state, trial ? GUARD_FAKE_OFF_KERNEL : GUARD_FAKE_OFF_AUTO,
+                         __ATOMIC_RELAXED);
         GLOGW("decoy disabled: %d TLS handshakes in a row failed with it", g_streak);
     }
 }

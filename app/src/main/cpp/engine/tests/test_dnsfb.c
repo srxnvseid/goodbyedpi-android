@@ -12,28 +12,31 @@ static void ip_of(const union addr *a, char *buf, size_t cap) {
     }
 }
 
-static void public_first_then_system(void) {
+static void public_and_system_are_separate(void) {
     dnsfb_set_system("192.168.1.1, 10.10.10.53,127.0.0.1 2001:db8::1,fe80::1,fd00::53");
     union addr out[DNSFB_MAX_TARGETS];
     char ip[64];
 
-    int n = dnsfb_targets(AF_INET, out, DNSFB_MAX_TARGETS);
-    assert(n == 3);
+    int n = dnsfb_targets(AF_INET, false, out, DNSFB_MAX_TARGETS);
+    assert(n == 2);
     ip_of(&out[0], ip, sizeof(ip));
     assert(strcmp(ip, "1.1.1.1") == 0);
-    ip_of(&out[2], ip, sizeof(ip));
+    n = dnsfb_targets(AF_INET, true, out, DNSFB_MAX_TARGETS);
+    assert(n == 1);
+    ip_of(&out[0], ip, sizeof(ip));
     assert(strcmp(ip, "192.168.1.1") == 0);
-    assert(ntohs(out[2].in.sin_port) == 53);
+    assert(ntohs(out[0].in.sin_port) == 53);
 
-    n = dnsfb_targets(AF_INET6, out, DNSFB_MAX_TARGETS);
-    assert(n == 3);
-    ip_of(&out[2], ip, sizeof(ip));
+    assert(dnsfb_targets(AF_INET6, false, out, DNSFB_MAX_TARGETS) == 2);
+    n = dnsfb_targets(AF_INET6, true, out, DNSFB_MAX_TARGETS);
+    assert(n == 1);
+    ip_of(&out[0], ip, sizeof(ip));
     assert(strcmp(ip, "2001:db8::1") == 0);
-    assert(ntohs(out[2].in6.sin6_port) == 53);
+    assert(ntohs(out[0].in6.sin6_port) == 53);
 
     dnsfb_set_system(NULL);
-    assert(dnsfb_targets(AF_INET, out, DNSFB_MAX_TARGETS) == 2);
-    assert(dnsfb_targets(AF_INET, out, 1) == 1);
+    assert(dnsfb_targets(AF_INET, true, out, DNSFB_MAX_TARGETS) == 0);
+    assert(dnsfb_targets(AF_INET, false, out, 1) == 1);
 }
 
 static void suspect_after_timeouts(void) {
@@ -54,7 +57,7 @@ static void suspect_after_timeouts(void) {
 }
 
 int main(void) {
-    public_first_then_system();
+    public_and_system_are_separate();
     suspect_after_timeouts();
     printf("test_dnsfb: OK\n");
     return 0;

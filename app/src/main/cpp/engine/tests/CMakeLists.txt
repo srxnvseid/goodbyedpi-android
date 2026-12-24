@@ -66,6 +66,16 @@ add_executable(test_guard
 target_include_directories(test_guard PRIVATE ${ENGINE_DIR})
 add_test(NAME test_guard COMMAND test_guard)
 
+add_executable(test_shape
+    test_shape.c
+    ${ENGINE_DIR}/shape.c
+)
+target_include_directories(test_shape PRIVATE ${ENGINE_DIR})
+if(WIN32)
+    target_link_libraries(test_shape PRIVATE ws2_32)
+endif()
+add_test(NAME test_shape COMMAND test_shape)
+
 add_executable(test_dnsfb
     test_dnsfb.c
     ${ENGINE_DIR}/dnsfb.c

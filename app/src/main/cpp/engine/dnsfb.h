@@ -20,13 +20,17 @@
 #define DNSFB_MAX_TARGETS    8
 #define DNSFB_TIMEOUT_MS     700ULL
 #define DNSFB_SUSPECT_AFTER  3
+/* The network's own resolvers are asked this long after the public ones. They
+ * answer fastest but are where blocked names get a wrong address, so they must
+ * not win the race against a resolver that works. */
+#define DNSFB_SYSTEM_DELAY_MS 300ULL
 
 /* New session: forget upstream health (the system list is kept). */
 void dnsfb_reset(void);
 /* Comma or space separated IPv4/IPv6 resolvers of the real network (port 53). */
 void dnsfb_set_system(const char *list);
-/* Fallback resolvers for one address family: public first, then the system's. */
-int dnsfb_targets(int family, union addr *out, int max);
+/* Fallback resolvers for one address family: public ones, or the network's own. */
+int dnsfb_targets(int family, bool system, union addr *out, int max);
 
 void dnsfb_primary_reply(void);
 void dnsfb_primary_timeout(void);

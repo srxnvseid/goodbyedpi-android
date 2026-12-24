@@ -1,34 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-
-    <!-- Outer modern shield silhouette (fits safely inside 66dp adaptive safe zone) -->
-    <path android:pathData="M54,23L31,32.5V52.5C31,67.2 40.7,80.4 54,85C67.3,80.4 77,67.2 77,52.5V32.5L54,23Z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:endX="74"
-                android:endY="84"
-                android:startX="34"
-                android:startY="24"
-                android:type="linear">
-                <item android:color="#34D399" android:offset="0.0" />
-                <item android:color="#10B981" android:offset="0.5" />
-                <item android:color="#059669" android:offset="1.0" />
-            </gradient>
-        </aapt:attr>
-    </path>
-
-    <!-- Inner obsidian recess -->
+    <!-- "G" for GoodbyeDPI; the dot is a packet that got out. -->
     <path
-        android:fillColor="#0B1520"
-        android:pathData="M54,28.5L36.5,35.8V52.2C36.5,63.7 43.9,74.1 54,78C64.1,74.1 71.5,63.7 71.5,52.2V35.8L54,28.5Z" />
-
-    <!-- Crisp geometric bypass bolt -->
+        android:pathData="M61.06,42.65A17.6,17.6 0 1,0 65.2,54H52.44"
+        android:strokeWidth="7.39"
+        android:strokeColor="#34D399"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
     <path
-        android:fillColor="#F8FAFC"
-        android:pathData="M57.2,37.5L44.2,55H53.3L50.8,69.5L63.8,52H54.7L57.2,37.5Z" />
+        android:pathData="M77.08,54h0.01"
+        android:strokeWidth="7.39"
+        android:strokeColor="#F1F5F9"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
 </vector>
